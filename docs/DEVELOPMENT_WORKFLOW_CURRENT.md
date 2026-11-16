@@ -1,3 +1,17 @@
+## Separate legacy and development deployment - 2026-11-16
+
+Authorized scope: deliver the unchanged legacy game at /siedler-mini/ and the modular IM-38 game at /siedler-mini/test/. This changes delivery only, without a main merge, freeze marker, or gameplay changes.
+
+The Pages workflow assembles one artifact: legacy pinned to ab985c7794a889377be0894ace4e339e9849f978 at the root and the development workflow commit under test/. Each location has build-info.json with its source SHA. The workflow checks the copied entry files and development entry assets before upload. Only the explicit current IM-38 branch triggers this delivery. Future development branches must explicitly take over that trigger and the environment allowance.
+
+Repository Pages source must be GitHub Actions, replacing the built-in branch deployment which published main over the IM-38 site on 2026-10-26. This repository setting requires separate authenticated administration and must be verified after applying it. Until then the competing branch-based route remains a known deployment risk. Old workflow versions must not be re-run to publish a single line over the combined artifact.
+
+New Game / Save / Continue remain the existing IM-38 behavior. Shared origin means browser storage is not isolated by the URL path; legacy and modular saves must not be assumed interchangeable. No save migration is part of this change.
+
+Final workflow, live URLs and build-info evidence are pending on the resulting commit. IM-38 remains COMPLETE_NOT_FROZEN; main and all frozen refs remain unchanged.
+
+---
+
 ## IM-38 HUD refresh correction - 2026-10-25
 
 Browser verification of published `32ed0e08693158872095a5ea20d08af7e9d18616` exposed stale upper HUD values after New Game: the settlement panel correctly showed six residents and 100 Gold, while the upper HUD retained the empty boot values. The HUD module rendered only at initialization.

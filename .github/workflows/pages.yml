@@ -1,9 +1,8 @@
-name: Deploy Authoritative Development Testbuild to Pages
+name: Deploy Legacy and Development Testbuild to Pages
 on:
   push:
     branches:
-      - "feature/cr-[0-9][0-9]-*"
-      - "feature/im-[0-9][0-9]-*"
+      - "feature/im-38-authoritative-new-game-economy-bootstrap"
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -14,16 +13,42 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/feature/im-38-authoritative-new-game-economy-bootstrap'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: development
+      - name: Checkout unchanged legacy reference
+        uses: actions/checkout@v4
+        with:
+          ref: ab985c7794a889377be0894ace4e339e9849f978
+          path: legacy
+      - name: Assemble both independent sites
+        env:
+          DEVELOPMENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p site/test
+          rsync -a --exclude='.git' --exclude='.github' legacy/ site/
+          rsync -a --exclude='.git' --exclude='.github' development/ site/test/
+          touch site/.nojekyll
+          printf '{"line":"legacy","sha":"ab985c7794a889377be0894ace4e339e9849f978"}\n' > site/build-info.json
+          printf '{"line":"development","sha":"%s"}\n' "$DEVELOPMENT_SHA" > site/test/build-info.json
+          cmp legacy/index.html site/index.html
+          cmp development/index.html site/test/index.html
+          test -s site/test/src/main.js
+          test -s site/test/src/ui/app.css
+          grep -q 'IM-38' site/test/index.html
+          test ! -d site/.git
+          test ! -d site/test/.git
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
-      - name: Deploy
+          path: site
+      - name: Deploy both sites together
         id: deployment
         uses: actions/deploy-pages@v4
