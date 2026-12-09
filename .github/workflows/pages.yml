@@ -29,11 +29,11 @@ jobs:
         with:
           ref: 3ca2215c5ba3b97fb76ba144b57f65f57139f015
           path: wood
-      - name: Checkout the fishing game
+      - name: Checkout the hunting game
         uses: actions/checkout@v4
         with:
-          ref: 9b9cd1038cd845d574881fc19f30e1092b90ab3f
-          path: fishing
+          ref: 2c919b282e2bc57af3dcc432b0d52fe666960d04
+          path: hunting
       - name: Checkout unchanged legacy reference
         uses: actions/checkout@v4
         with:
@@ -46,12 +46,12 @@ jobs:
           rsync -a --exclude='.git' --exclude='.github' legacy/ site/
           rsync -a --exclude='.git' --exclude='.github' development/ site/test/
           rsync -a --exclude='.git' --exclude='.github' wood/ site/holz/
-          cp fishing/index.html site/spiel/
-          cp -a fishing/src site/spiel/
-          cp fishing/assets/fishing-scene.webp site/spiel/assets/
-          cp -a fishing/assets/icons/resources site/spiel/assets/icons/
-          printf '{"line":"first-fish-delivery","sha":"%s"}\n' "$(git -C fishing rev-parse HEAD)" > site/spiel/build-info.json
-          grep -q 'Erste Fischlieferung' site/spiel/index.html
+          cp hunting/index.html site/spiel/
+          cp -a hunting/src site/spiel/
+          cp hunting/assets/hunting-scene.webp site/spiel/assets/
+          cp -a hunting/assets/icons/resources site/spiel/assets/icons/
+          printf '{"line":"first-meat-delivery","sha":"%s"}\n' "$(git -C hunting rev-parse HEAD)" > site/spiel/build-info.json
+          grep -q 'Erste Fleischlieferung' site/spiel/index.html
           test -s site/spiel/src/domain/extraction-sites.js
           touch site/.nojekyll
           printf '{"line":"legacy","sha":"ab985c7794a889377be0894ace4e339e9849f978"}\n' > site/build-info.json
