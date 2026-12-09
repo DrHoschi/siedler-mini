@@ -119,7 +119,7 @@ export class AuthoritativeConstructionPlacementContract {
     });
 
     const occupiedSource = Object.values(this.#world?.snapshot().entities ?? {}).find(record => {
-      if (record.kind !== 'pond' && !(record.kind === 'tree' && record.state === 'STANDING') && !(record.kind === 'outcrop' && record.state === 'AVAILABLE')) return false;
+      if (record.kind !== 'pond' && !(record.kind === 'deer' && record.state === 'ALIVE') && !(record.kind === 'tree' && record.state === 'STANDING') && !(record.kind === 'outcrop' && record.state === 'AVAILABLE')) return false;
       const grid = worldToGrid(mapSnapshot.map, record.position);
       return grid.x === cell.grid.x && grid.y === cell.grid.y;
     });

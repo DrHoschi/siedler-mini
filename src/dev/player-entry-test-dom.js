@@ -16,7 +16,7 @@ class Canvas extends Element {
   getBoundingClientRect() { return {width: 800, height: 600, left: 0, top: 0}; }
 }
 
-export const hud = Object.fromEntries(['wood', 'stone', 'fish', 'gold', 'population'].map(key => ['#hud-' + key, new Element()]));
+export const hud = Object.fromEntries(['wood', 'stone', 'fish', 'meat', 'gold', 'population'].map(key => ['#hud-' + key, new Element()]));
 export const output = new Element();
 const selectors = {
   ...hud,

@@ -45,3 +45,17 @@ export function seedFishingWater(world, map, domains) {
   }
   world.update(map.mapId, draft => { draft.metadata.fishingWater = 1; });
 }
+
+export function seedStartingWildlife(world, map, domains) {
+  if (map.map().metadata?.startingWildlife) return;
+  const occupied = new Set([...Object.values(domains.buildings.snapshot().items),
+    ...Object.values(world.snapshot().entities).filter(entity => ['tree', 'outcrop', 'pond'].includes(entity.kind))]
+    .filter(entity => entity.position)
+    .map(entity => Math.floor(entity.position.x) + ',' + Math.floor(entity.position.y)));
+  for (const [x, y] of [[3, 1], [1, 0], [3, 5], [7, 3], [1, 3]]) {
+    if (map.contains(x, y) && !occupied.has(x + ',' + y)) {
+      world.create('deer', { position: { x: x + 0.5, y: y + 0.5 }, state: 'ALIVE' });
+    }
+  }
+  world.update(map.mapId, draft => { draft.metadata.startingWildlife = 1; });
+}

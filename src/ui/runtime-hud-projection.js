@@ -27,10 +27,11 @@ function resourceAmountByTechnicalName(runtime, technicalName) {
     total + (ids.has(stock.resourceTypeId) && hqIds.has(stock.buildingId) ? stock.quantity : 0), 0);
 }
 
-function freezeViewModel({ woodAmount, stoneAmount, fishAmount, populationCount, goldBalance }) {
+function freezeViewModel({ woodAmount, stoneAmount, fishAmount, meatAmount, populationCount, goldBalance }) {
   return Object.freeze({
     kind: 'runtime-hud-view-model',
     woodAmount,
+    meatAmount,
     fishAmount,
     stoneAmount,
     populationCount,
@@ -52,6 +53,7 @@ export function projectRuntimeHud(runtime = window.CleanRuntime) {
 
   return freezeViewModel({
     woodAmount: resourceAmountByTechnicalName(source, 'wood'),
+    meatAmount: resourceAmountByTechnicalName(source, 'meat'),
     fishAmount: resourceAmountByTechnicalName(source, 'fish'),
     stoneAmount: resourceAmountByTechnicalName(source, 'stone'),
     populationCount: population.count,
@@ -64,6 +66,7 @@ export function renderRuntimeHud(viewModel, root = document) {
   const fields = {
     wood: [root.querySelector('#hud-wood'), viewModel.woodAmount],
     stone: [root.querySelector('#hud-stone'), viewModel.stoneAmount],
+    meat: [root.querySelector('#hud-meat'), viewModel.meatAmount],
     fish: [root.querySelector('#hud-fish'), viewModel.fishAmount],
     gold: [root.querySelector('#hud-gold'), viewModel.goldBalance],
     population: [root.querySelector('#hud-population'), viewModel.populationCount],

@@ -63,7 +63,7 @@ try {
   await reload(3);
   assert.equal(woodStock(hqId), 19);
   assert.deepEqual(game.domains.units.ids(), founders);
-  assert.deepEqual(Object.values(hud).map(item => item.textContent), ['19', '20', '0', '100', '6']);
+  assert.deepEqual(Object.values(hud).map(item => item.textContent), ['19', '20', '0', '0', '100', '6']);
   // Continue the established wood settlement through the older slot, then keep
   // the new quarry save separate while both industries share the same carrier.
   game.runtime.pause();
@@ -137,7 +137,38 @@ try {
   await reload(9);
   assert.equal(fishStock(hqId), 1);
   advanceUntil(() => fishStock(hqId) === 2, 'second catch delivered');
-  console.log('Wood, stone and fish deliveries passed, including nine reloads.');
+  const lodge = createPlayerPlacementConfirmCancelInteraction({ runtime: game, placementController: {
+    getState: () => ({ status: 'ACTIVE', definitionId: 'HUNTER', targetCellId: game.map.cellIdAt(3, 3) }),
+    deactivate() {},
+  } }).confirm().commitResult.buildingId;
+  const meat = owners().resourceState.definitionIds().find(id => owners().resourceState.getDefinition(id).technicalName === 'meat');
+  const meatStock = id => owners().buildingStocks.find(row => row.buildingId === id && row.resourceTypeId === meat)?.quantity ?? 0;
+  const hunter = () => game.domains.units.get(owners().workforceProfiles.find(p => p.specialization === 'HUNTER').personId);
+  advanceUntil(() => hunter().hunting?.phase === 'HUNTING', 'hunter reaches live deer');
+  const deer = hunter().hunting.deerId;
+  assert.equal(owners().world.get(deer).state, 'ALIVE');
+  advanceUntil(() => hunter().hunting?.phase === 'RETURNING', 'hunter returning with game');
+  assert.equal(owners().world.get(deer).state, 'HARVESTED');
+  assert.equal(meatStock(lodge), 0);
+  await reload(10);
+  advanceUntil(() => meatStock(lodge) === 1, 'first meat at hut');
+  assert.equal(meatStock(hqId), 0);
+  const shipmentWithMeat = () => owners().transportExecutions.find(row => row.state === 'TO_DROPOFF'
+    && game.domains.jobs.get(row.jobId).targetId === hqId && game.domains.jobs.get(row.jobId).definitionId === meat);
+  advanceUntil(shipmentWithMeat, 'carrier returning with first meat');
+  const meatJob = shipmentWithMeat().jobId;
+  assert.equal(hud['#hud-meat'].textContent, '0');
+  await reload(11);
+  assert.equal(shipmentWithMeat().jobId, meatJob);
+  assert.equal(meatStock(hqId), 0);
+  advanceUntil(() => meatStock(hqId) === 1, 'first meat at HQ');
+  assert.equal(hud['#hud-meat'].textContent, '1');
+  assert.equal(game.domains.jobs.get(meatJob).status, 'RELEASED');
+  await reload(12);
+  assert.equal(meatStock(hqId), 1);
+  assert.equal(owners().world.get(deer).state, 'HARVESTED');
+  assert.deepEqual(game.domains.units.ids(), founders);
+  console.log('Wood, stone, fish and meat deliveries passed, including twelve reloads.');
 } finally {
   game.runtime.pause();
 }

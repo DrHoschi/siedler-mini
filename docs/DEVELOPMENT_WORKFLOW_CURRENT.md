@@ -1,6 +1,12 @@
+## First playable meat delivery · 2026-12-10
+
+The hunter hut costs three wood and one stone. The existing founder hunter searches the hut's work area for reachable deer. Each deer supplies one meat at the hut on the hunter's return. The shared carrier credits HQ only on arrival. Compatible settlements gain wildlife once on Continue. Physical iPhone acceptance of hunting is open.
+
+---
+
 ## First playable fish delivery · 2026-12-09
 
-The fisher hut costs two wood and requires a free land cell beside water. The founder fisher casts from the bank and brings each catch to local stock. The shared carrier credits one fish to HQ on arrival. Continue adds fishing water once to compatible older settlements. The player-entry regression exercises two fish deliveries and restores both a returning fisher and an active carrier. Physical iPhone acceptance of fishing is open.
+The fisher hut costs two wood and requires a free land cell beside water. The founder fisher casts from the bank and brings each catch to local stock. The shared carrier credits one fish to HQ on arrival. Continue adds fishing water once to compatible older settlements. The player-entry regression exercises two fish deliveries and restores both a returning fisher and an active carrier. The 19:48 iPhone recording confirms six fish deliveries in the continued settlement.
 
 ---
 

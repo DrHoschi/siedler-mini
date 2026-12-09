@@ -29,7 +29,7 @@ function sortById(entries) {
   return [...(entries ?? [])].sort((a, b) => String(a?.id ?? '').localeCompare(String(b?.id ?? '')));
 }
 
-const ROLE_SPRITES = Object.freeze({ CARRIER: 'carrier', BUILDER: 'builder', LUMBERJACK: 'lumberjack', QUARRY_WORKER: 'miner', FISHER: 'fisher' });
+const ROLE_SPRITES = Object.freeze({ CARRIER: 'carrier', BUILDER: 'builder', LUMBERJACK: 'lumberjack', QUARRY_WORKER: 'miner', FISHER: 'fisher', HUNTER: 'hunter' });
 
 const DEFAULT_PALETTE = Object.freeze({
   worldGround: '#334a35',
@@ -105,6 +105,11 @@ export function buildWorldRenderCommands(projection, {
         fillStyle: '#388da5', sprite: 'pond' });
       continue;
     }
+    if (tree.kind === 'deer') {
+      commands.push({ type: 'fillCircle', role: 'wildlife', sourceId: tree.id, sprite: 'deer',
+        ...point(tree.position, scale, originOffset), radius: scale * 0.36, fillStyle: '#ab7950' });
+      continue;
+    }
     const rock = tree.kind === 'outcrop';
     const standing = tree.state === 'STANDING' || tree.state === 'AVAILABLE';
     commands.push({
@@ -117,7 +122,7 @@ export function buildWorldRenderCommands(projection, {
   for (const building of sortById(projection.buildings)) {
     const buildingPoint = point(building.position, scale, originOffset);
     const hut = woodcutting?.huts.get(building.id);
-    const sprite = woodcutting && (building.definitionId === 'HQ' ? 'hq' : hut?.ready ? (hut.fishery ? 'fishhut' : hut.quarry ? 'quarry' : 'hut') : null);
+    const sprite = woodcutting && (building.definitionId === 'HQ' ? 'hq' : hut?.ready ? (hut.hunting ? 'hunterhut' : hut.fishery ? 'fishhut' : hut.quarry ? 'quarry' : 'hut') : null);
     const size = woodcutting ? scale * 0.92 : bSize;
     commands.push({
       type: 'fillRect',
@@ -134,7 +139,7 @@ export function buildWorldRenderCommands(projection, {
     });
     if (hut?.ready && hut.stored > 0) {
       commands.push({
-        type: 'fillCircle', role: 'stockpile', sprite: hut.fishery ? 'fish' : hut.quarry ? 'stone' : 'logs', sourceId: building.id,
+        type: 'fillCircle', role: 'stockpile', sprite: hut.hunting ? 'meat' : hut.fishery ? 'fish' : hut.quarry ? 'stone' : 'logs', sourceId: building.id,
         x: buildingPoint.x + size * 0.34, y: buildingPoint.y + size * 0.31,
         radius: scale * 0.19, fillStyle: '#bb8d53',
       });

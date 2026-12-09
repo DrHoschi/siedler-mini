@@ -1,4 +1,4 @@
-import { FORESTRY, QUARRY, FISHERY } from '../domain/extraction-sites.js';
+import { FORESTRY, QUARRY, FISHERY, HUNTING } from '../domain/extraction-sites.js';
 import { ProductionCycleTimeContract as Time } from '../domain/production-cycle-time-contract.js';
 import { parseStableId } from '../world/stable-id.js';
 import { housingPopulationPolicyFields } from '../domain/housing-home-capacity-integration-contract.js';
@@ -751,6 +751,7 @@ export class PostIM13SaveGameValidationContract {
       validateExtraction(snapshot, collector, FORESTRY);
       validateExtraction(snapshot, collector, QUARRY);
       validateExtraction(snapshot, collector, FISHERY);
+      validateExtraction(snapshot, collector, HUNTING);
       validateSettlementFences(auth?.settlementFences, collector);
       validateSettlementEffectReceipts(auth?.settlementEffectReceipts, auth?.settlementFences, snapshot, collector);
       const times = auth?.definitions?.productionCycleTimes, progressions = auth?.productionCycleProgressions;

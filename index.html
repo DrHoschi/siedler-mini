@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#171b20">
   <meta name="robots" content="noindex,nofollow">
-  <title>Neue Siedler – Erste Fischlieferung</title>
-  <link rel="stylesheet" href="src/ui/app.css?v=fisch-1">
+  <title>Neue Siedler – Erste Fleischlieferung</title>
+  <link rel="stylesheet" href="src/ui/app.css?v=jagd-1">
 </head>
 <body>
   <main id="app" class="app-shell" data-ui-shell="player">
@@ -15,6 +15,7 @@
       <div class="runtime-hud" data-ui-region="hud" aria-label="Siedlungsstatus">
         <span class="hud-chip" data-hud-resource="wood"><b>Holz</b><output id="hud-wood">—</output></span>
         <span class="hud-chip" data-hud-resource="stone"><b>Stein</b><output id="hud-stone">—</output></span>
+        <span class="hud-chip" data-hud-resource="meat"><b>Fleisch</b><output id="hud-meat">—</output></span>
         <span class="hud-chip" data-hud-resource="fish"><b>Fisch</b><output id="hud-fish">—</output></span>
         <span class="hud-chip" data-hud-resource="gold"><b>Gold</b><output id="hud-gold">—</output></span>
         <span class="hud-chip" data-hud-resource="population"><b>Bev.</b><output id="hud-population">—</output></span>
@@ -36,7 +37,7 @@
       <div class="player-system-card">
         <span class="player-system-kicker">Neue Siedler</span>
         <h1>Siedlung beginnen</h1>
-        <p>Wähle unter „Bauen“ die Fischerhütte und platziere sie auf einem freien Feld direkt neben blauem Wasser.</p>
+        <p>Wähle unter „Bauen“ die Jägerhütte und platziere sie auf einem freien Feld in der Nähe von Wild.</p>
         <div class="player-system-actions">
           <button type="button" data-system-action="NEW_GAME">Neues Spiel</button>
           <button type="button" data-system-action="CONTINUE">Weiterspielen</button>
@@ -138,8 +139,8 @@
     </footer>
   </main>
 
-  <script type="module" src="src/main.js?v=fisch-1"></script>
-  <script type="module" src="src/ui/runtime-hud-projection.js?v=fisch-1"></script>
+  <script type="module" src="src/main.js?v=jagd-1"></script>
+  <script type="module" src="src/ui/runtime-hud-projection.js?v=jagd-1"></script>
   <script type="module" src="src/ui/world-selection-context-projection.js?v=im21b-1"></script>
   <script type="module" src="src/ui/player-camera-controls-integration.js?v=im16g-1"></script>
   <script type="module" src="src/ui/player-placement-interaction-state-world-target.js?v=im21b-1"></script>

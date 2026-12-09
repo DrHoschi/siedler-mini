@@ -7,7 +7,7 @@ import { OperationalBuildingWorkforceAssignmentIntegration as WorkforceAssignmen
 import { settleExtractedResource } from '../domain/harvested-wood-output.js';
 import { findWorkerRoute } from './worker-route.js';
 import { DirectTargetMovementExecution } from '../transport/direct-target-movement-execution.js';
-import { seedStartingForest, seedStartingOutcrops, seedFishingWater } from '../world/starting-forest.js';
+import { seedStartingForest, seedStartingOutcrops, seedFishingWater, seedStartingWildlife } from '../world/starting-forest.js';
 import { StableIdAllocator } from '../world/stable-id.js';
 import { withUpdatedOwners } from './update-authoritative-owners.js';
 
@@ -22,8 +22,11 @@ function isFounderSettlement(owners) {
       seedStartingForest(owners.world, owners.map, owners.domains);
       seedStartingOutcrops(owners.world, owners.map, owners.domains);
       seedFishingWater(owners.world, owners.map, owners.domains);
-      if (!owners.resourceState.definitionIds().some(id => owners.resourceState.getDefinition(id).technicalName === 'fish')) {
-        owners.resourceState.createDefinition({ technicalName: 'fish', label: 'Fisch' });
+      seedStartingWildlife(owners.world, owners.map, owners.domains);
+      for (const [technicalName, label] of [['fish', 'Fisch'], ['meat', 'Fleisch']]) {
+        if (!owners.resourceState.definitionIds().some(id => owners.resourceState.getDefinition(id).technicalName === technicalName)) {
+          owners.resourceState.createDefinition({ technicalName, label });
+        }
       }
     }
     founderWorlds.set(owners.world, hasFounders);

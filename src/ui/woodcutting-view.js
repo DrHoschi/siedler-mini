@@ -1,3 +1,5 @@
+import { EXTRACTION_SITES } from '../domain/extraction-sites.js';
+
 const WORKER_ACTIONS = Object.freeze({
   TO_TREE: 'Holzfäller geht zum Baum',
   FELLING: 'Holzfäller fällt den Baum',
@@ -17,6 +19,18 @@ const FISHER_ACTIONS = Object.freeze({
   RETURNING: 'Fischer bringt den Fang zur Hütte', IDLE: 'Fischer wartet am Ufer',
 });
 
+const HUNTER_ACTIONS = Object.freeze({
+  TO_GAME: 'Jäger sucht Wild auf', HUNTING: 'Jäger jagt',
+  RETURNING: 'Jäger bringt die Beute zur Hütte', IDLE: 'Jäger wartet auf Wild im Arbeitsbereich',
+});
+
+const SITE_LABELS = {
+  WOODCUTTER: ['Holzfällerhütte', 'Holz', WORKER_ACTIONS],
+  QUARRY: ['Steinbruch', 'Stein', QUARRY_ACTIONS],
+  FISHER: ['Fischerhütte', 'Fisch', FISHER_ACTIONS],
+  HUNTER: ['Jägerhütte', 'Fleisch', HUNTER_ACTIONS],
+};
+
 export const SPECIALIST_NAMES = Object.freeze({
   CARRIER: 'Träger', BUILDER: 'Bauarbeiter', LUMBERJACK: 'Holzfäller',
   QUARRY_WORKER: 'Steinbrucharbeiter', FISHER: 'Fischer', HUNTER: 'Jäger',
@@ -35,7 +49,7 @@ function projectTransport(owners) {
     const execution = executions.get(job.id);
     const carrying = ['PICKED_UP', 'TO_DROPOFF', 'DELIVERED'].includes(execution?.state);
     if (carrying) cargo.set(execution.unitId, owners.resourceState.getDefinition(job.definitionId)?.technicalName);
-    if (metadata.source !== 'IM-36_SETTLED_OUTPUT_HQ_DELIVERY' || !['harvest-tree:', 'extract-stone:', 'catch-fish:'].some(prefix => metadata.settlementId?.startsWith(prefix))) continue;
+    if (metadata.source !== 'IM-36_SETTLED_OUTPUT_HQ_DELIVERY' || !['harvest-tree:', 'extract-stone:', 'catch-fish:', 'hunt-deer:'].some(prefix => metadata.settlementId?.startsWith(prefix))) continue;
     const hutId = reservation.sourceBuildingId;
     if (reservation.state === 'RELEASED' && job.status === 'RELEASED' && claims[job.claimId]?.state === 'CONSUMED') {
       deposits.set(hutId, (deposits.get(hutId) ?? 0) + job.amount);
@@ -52,26 +66,26 @@ function projectTransport(owners) {
 export function projectWoodcuttingView(owners) {
   const units = Object.values(owners.domains.units.snapshot().items);
   if (!units.some(unit => unit.residentOrigin === 'NEW_GAME_FOUNDER')) return null;
-  const trees = Object.values(owners.world.snapshot().entities).filter(entity => entity.kind === 'tree' || entity.kind === 'outcrop' || entity.kind === 'pond');
+  const trees = Object.values(owners.world.snapshot().entities).filter(entity => entity.kind === 'tree' || entity.kind === 'outcrop' || entity.kind === 'pond' || (entity.kind === 'deer' && entity.state === 'ALIVE'));
   const transport = projectTransport(owners);
-  const persons = new Map(units.map(unit => [unit.id, {
-    role: owners.workforceProfiles.find(profile => profile.personId === unit.id)?.specialization,
-    phase: unit.fishing?.phase ?? unit.quarrying?.phase ?? unit.woodcutting?.phase,
-    action: FISHER_ACTIONS[unit.fishing?.phase] ?? QUARRY_ACTIONS[unit.quarrying?.phase] ?? WORKER_ACTIONS[unit.woodcutting?.phase],
-    carrying: unit.fishing?.phase === 'RETURNING' ? 'fish' : unit.quarrying?.phase === 'RETURNING' ? 'stone' : unit.woodcutting?.phase === 'RETURNING' ? 'wood' : transport.cargo.get(unit.id),
-  }]));
+  const persons = new Map(units.map(unit => {
+    const role = owners.workforceProfiles.find(profile => profile.personId === unit.id)?.specialization;
+    const site = Object.values(EXTRACTION_SITES).find(site => site.worker === role);
+    const phase = site && unit[site.activity]?.phase;
+    return [unit.id, { role, phase, action: site && SITE_LABELS[site.building][2][phase],
+      carrying: phase === 'RETURNING' ? site.resource : transport.cargo.get(unit.id) }];
+  }));
   const types = Object.values(owners.resourceState.definitionSnapshot().items);
   const huts = new Map();
   const buildings = Object.values(owners.domains.buildings.snapshot().items);
-  for (const building of buildings.filter(row => ['QUARRY', 'WOODCUTTER', 'FISHER'].includes(row.identity?.definitionId))) {
+  for (const building of buildings) {
+    const site = EXTRACTION_SITES[building.identity?.definitionId];
+    if (!site) continue;
     const id = building.id;
-    const quarry = building.identity.definitionId === 'QUARRY';
-    const fishery = building.identity.definitionId === 'FISHER';
-    const name = fishery ? 'Fischerhütte' : quarry ? 'Steinbruch' : 'Holzfällerhütte';
-    const goods = fishery ? 'Fisch' : quarry ? 'Stein' : 'Holz';
-    const worker = fishery ? 'Fischer' : quarry ? 'Steinbrucharbeiter' : 'Holzfäller';
-    const activity = fishery ? 'fishing' : quarry ? 'quarrying' : 'woodcutting';
-    const resourceId = types.find(type => type.technicalName === (fishery ? 'fish' : quarry ? 'stone' : 'wood'))?.id;
+    const [name, goods, actions] = SITE_LABELS[site.building];
+    const worker = SPECIALIST_NAMES[site.worker];
+    const activity = site.activity;
+    const resourceId = types.find(type => type.technicalName === site.resource)?.id;
     const progress = owners.constructionProgress.find(row => row.buildingId === id);
     const ready = progress?.state === 'COMPLETED';
     const quantity = owners.buildingStocks.find(stock => stock.resourceTypeId === resourceId && stock.buildingId === id)?.quantity ?? 0;
@@ -81,7 +95,7 @@ export function projectWoodcuttingView(owners) {
     let action;
     if (!ready) {
       const builder = owners.workforceBindings.some(binding => binding.buildingId === id);
-      action = quarry ? 'Baustelle wartet auf Holz und Stein' : 'Baustelle wartet auf Bauholz';
+      action = site.cost.stone ? 'Baustelle wartet auf Holz und Stein' : 'Baustelle wartet auf Bauholz';
       if (builder) action = 'Bauarbeiter geht zur Baustelle';
       if (progress?.progress > 0) action = `Bauarbeiter baut · ${Math.round(progress.progress * 100)} %`;
     } else if (shipment) {
@@ -89,11 +103,11 @@ export function projectWoodcuttingView(owners) {
     } else if (stored) {
       action = `${goods} liegt zur Abholung bereit`;
     } else {
-      action = (fishery ? FISHER_ACTIONS : quarry ? QUARRY_ACTIONS : WORKER_ACTIONS)[work?.phase] ?? `Wartet auf freien ${worker}`;
+      action = actions[work?.phase] ?? `Wartet auf freien ${worker}`;
     }
-    huts.set(id, { id, ready, quarry, fishery, name, goods, worker, staffed: Boolean(work), action, stored, delivered: transport.deposits.get(id) ?? 0 });
+    huts.set(id, { id, ready, quarry: site.building === 'QUARRY', fishery: site.building === 'FISHER', hunting: site.building === 'HUNTER', name, goods, worker, staffed: Boolean(work), action, stored, delivered: transport.deposits.get(id) ?? 0 });
   }
-  const delivered = [...huts.values()].filter(hut => hut.fishery).reduce((sum, hut) => sum + hut.delivered, 0);
+  const delivered = [...huts.values()].filter(hut => hut.hunting).reduce((sum, hut) => sum + hut.delivered, 0);
   return { trees, persons, huts, delivered, arrivals: transport.arrivals };
 }
 
@@ -102,9 +116,9 @@ export function renderWoodcuttingProgress(view, root = document) {
   if (!output) return;
   output.hidden = !view;
   if (!view) return;
-  const hut = Array.from(view.huts.values()).filter(site => site.fishery).at(-1);
-  const headline = view.delivered ? `${view.delivered} Fisch im Rathaus angekommen` : 'Erste Fischlieferung';
-  const detail = hut?.action ?? 'Unter „Bauen“ eine Fischerhütte direkt neben blauem Wasser platzieren.';
+  const hut = Array.from(view.huts.values()).filter(site => site.hunting).at(-1);
+  const headline = view.delivered ? `${view.delivered} Fleisch im Rathaus angekommen` : 'Erste Fleischlieferung';
+  const detail = hut?.action ?? 'Unter „Bauen“ eine Jägerhütte in der Nähe von Wild platzieren.';
   const title = output.querySelector('strong'), action = output.querySelector('span');
   if (title.textContent !== headline) title.textContent = headline;
   if (action.textContent !== detail) action.textContent = detail;
