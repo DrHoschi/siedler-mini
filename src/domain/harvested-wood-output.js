@@ -1,3 +1,4 @@
+import { FORESTRY } from './extraction-sites.js';
 import { BuildingStockContract } from './building-stock-contract.js';
 import { BuildingStockMutationContract } from './building-stock-mutation-contract.js';
 import { SettlementEffectReceiptContract } from '../savegame/settlement-effect-receipt-contract.js';
@@ -6,24 +7,28 @@ import { withUpdatedOwners } from '../runtime/update-authoritative-owners.js';
 // The returned local stock and receipt are published together when the worker
 // returns. The normal production logistics loop transports this output to HQ.
 export function settleHarvestedWood(owners, { buildingId, treeId, resourceTypeId }) {
-  const settlementId = `harvest-tree:${treeId}`;
+  return settleExtractedResource(owners, { buildingId, sourceId: treeId, resourceTypeId }, FORESTRY);
+}
+
+export function settleExtractedResource(owners, { buildingId, sourceId, resourceTypeId }, site) {
+  const settlementId = site.receipt + sourceId;
   if (owners.productionSettlementIds.includes(settlementId)) return owners;
-  const tree = owners.world.get(treeId);
-  if (tree?.kind !== 'tree' || tree.state !== 'FELLED' || tree.sourceBuildingId !== buildingId) {
-    throw new Error('a felled tree belonging to this hut is required');
+  const source = owners.world.get(sourceId);
+  if (source?.kind !== site.sourceKind || source.state !== site.exhausted || source.sourceBuildingId !== buildingId) {
+    throw new Error(site === FORESTRY ? 'a felled tree belonging to this hut is required' : 'an exhausted outcrop belonging to this quarry is required');
   }
-  const worker = owners.workforceAssignments.find(state => state.personId === tree.felledBy);
+  const worker = owners.workforceAssignments.find(state => state.personId === source[site.harvestedBy]);
   const binding = owners.workforceBindings.find(item => item.buildingId === buildingId);
-  const lumberjack = owners.workforceProfiles.some(profile => profile.personId === tree.felledBy
-    && profile.specialization === 'LUMBERJACK' && profile.capabilities.includes('CAN_LUMBERJACK'));
-  if (!lumberjack || !binding || worker?.availability !== 'ASSIGNED' || worker.assignmentId !== binding.assignmentId) {
-    throw new Error('the assigned lumberjack must have felled the tree');
+  const qualified = owners.workforceProfiles.some(profile => profile.personId === source[site.harvestedBy]
+    && profile.specialization === site.worker && profile.capabilities.includes(site.capability));
+  if (!qualified || !binding || worker?.availability !== 'ASSIGNED' || worker.assignmentId !== binding.assignmentId) {
+    throw new Error(site === FORESTRY ? 'the assigned lumberjack must have felled the tree' : 'the assigned quarry worker must have mined the outcrop');
   }
-  if (owners.domains.buildings.get(buildingId)?.identity?.definitionId !== 'WOODCUTTER') {
-    throw new Error('harvested wood requires a woodcutter hut');
+  if (owners.domains.buildings.get(buildingId)?.identity?.definitionId !== site.building) {
+    throw new Error('extraction site does not match the output');
   }
-  if (owners.resourceState.getDefinition(resourceTypeId)?.technicalName !== 'wood') {
-    throw new Error('wood resource definition required');
+  if (owners.resourceState.getDefinition(resourceTypeId)?.technicalName !== site.resource) {
+    throw new Error('resource definition does not match the output');
   }
 
   const stock = owners.buildingStocks.find(item =>

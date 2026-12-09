@@ -23,7 +23,7 @@ export const IM21C_V1_BUILDING_CATALOG = deepFreeze([
   entry({ contentId: 'b.house_small', label: 'Kleines Wohnhaus', role: 'Wohnraum · 2 Bewohner' }),
   entry({ contentId: 'b.house_middle', label: 'Mittleres Wohnhaus', role: 'Wohnraum · 3 Bewohner' }),
   entry({ contentId: 'b.lumberjack', label: 'Holzfällerhütte', role: 'Holzproduktion', runtimeDefinitionId: 'WOODCUTTER' }),
-  entry({ contentId: 'b.quarry', label: 'Steinbruch', role: 'Steinproduktion' }),
+  entry({ contentId: 'b.quarry', label: 'Steinbruch', role: 'Steinproduktion', runtimeDefinitionId: 'QUARRY' }),
   entry({ contentId: 'b.fisher', label: 'Fischerhütte', role: 'Fischproduktion' }),
   entry({ contentId: 'b.hunter', label: 'Jägerhütte', role: 'Fleisch- und Fellproduktion' }),
 ]);

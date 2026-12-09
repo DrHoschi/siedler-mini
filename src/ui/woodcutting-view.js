@@ -5,6 +5,13 @@ const WORKER_ACTIONS = Object.freeze({
   IDLE: 'Holzfäller wartet auf einen erreichbaren Baum',
 });
 
+const QUARRY_ACTIONS = Object.freeze({
+  TO_OUTCROP: 'Steinbrucharbeiter geht zur Steinquelle',
+  MINING: 'Steinbrucharbeiter baut Stein ab',
+  RETURNING: 'Steinbrucharbeiter trägt Stein zum Steinbruch',
+  IDLE: 'Steinbruch wartet auf eine erreichbare Steinquelle',
+});
+
 export const SPECIALIST_NAMES = Object.freeze({
   CARRIER: 'Träger', BUILDER: 'Bauarbeiter', LUMBERJACK: 'Holzfäller',
   QUARRY_WORKER: 'Steinbrucharbeiter', FISHER: 'Fischer', HUNTER: 'Jäger',
@@ -15,19 +22,20 @@ function projectTransport(owners) {
   const demands = owners.resourceDemands.rawSnapshot().items;
   const claims = owners.resourceClaims.snapshot().items;
   const executions = new Map(owners.transportExecutions.map(row => [row.jobId, row]));
-  const deposits = new Map(), arrivals = new Map(), shipments = new Map(), cargo = new Set();
+  const deposits = new Map(), arrivals = new Map(), shipments = new Map(), cargo = new Map();
   for (const reservation of owners.buildingStockTransportReservations) {
     const job = jobs[reservation.jobId];
     const metadata = demands[job?.demandId]?.metadata;
     if (!job || !metadata) continue;
     const execution = executions.get(job.id);
     const carrying = ['PICKED_UP', 'TO_DROPOFF', 'DELIVERED'].includes(execution?.state);
-    if (carrying) cargo.add(execution.unitId);
-    if (metadata.source !== 'IM-36_SETTLED_OUTPUT_HQ_DELIVERY' || !metadata.settlementId?.startsWith('harvest-tree:')) continue;
+    if (carrying) cargo.set(execution.unitId, owners.resourceState.getDefinition(job.definitionId)?.technicalName);
+    if (metadata.source !== 'IM-36_SETTLED_OUTPUT_HQ_DELIVERY' || !['harvest-tree:', 'extract-stone:'].some(prefix => metadata.settlementId?.startsWith(prefix))) continue;
     const hutId = reservation.sourceBuildingId;
     if (reservation.state === 'RELEASED' && job.status === 'RELEASED' && claims[job.claimId]?.state === 'CONSUMED') {
       deposits.set(hutId, (deposits.get(hutId) ?? 0) + job.amount);
-      arrivals.set(job.targetId, (arrivals.get(job.targetId) ?? 0) + job.amount);
+      const key = job.targetId + '/' + owners.resourceState.getDefinition(job.definitionId).technicalName;
+      arrivals.set(key, (arrivals.get(key) ?? 0) + job.amount);
     } else if (reservation.state === 'ACTIVE' && execution) {
       shipments.set(hutId, { carrying, amount: job.amount });
     }
@@ -39,41 +47,47 @@ function projectTransport(owners) {
 export function projectWoodcuttingView(owners) {
   const units = Object.values(owners.domains.units.snapshot().items);
   if (!units.some(unit => unit.residentOrigin === 'NEW_GAME_FOUNDER')) return null;
-  const trees = Object.values(owners.world.snapshot().entities).filter(entity => entity.kind === 'tree');
+  const trees = Object.values(owners.world.snapshot().entities).filter(entity => entity.kind === 'tree' || entity.kind === 'outcrop');
   const transport = projectTransport(owners);
   const persons = new Map(units.map(unit => [unit.id, {
     role: owners.workforceProfiles.find(profile => profile.personId === unit.id)?.specialization,
-    phase: unit.woodcutting?.phase,
-    action: WORKER_ACTIONS[unit.woodcutting?.phase],
-    carrying: unit.woodcutting?.phase === 'RETURNING' || transport.cargo.has(unit.id),
+    phase: unit.quarrying?.phase ?? unit.woodcutting?.phase,
+    action: QUARRY_ACTIONS[unit.quarrying?.phase] ?? WORKER_ACTIONS[unit.woodcutting?.phase],
+    carrying: unit.quarrying?.phase === 'RETURNING' ? 'stone' : unit.woodcutting?.phase === 'RETURNING' ? 'wood' : transport.cargo.get(unit.id),
   }]));
-  const woodId = Object.values(owners.resourceState.definitionSnapshot().items).find(row => row.technicalName === 'wood')?.id;
+  const types = Object.values(owners.resourceState.definitionSnapshot().items);
   const huts = new Map();
   const buildings = Object.values(owners.domains.buildings.snapshot().items);
-  for (const building of buildings.filter(row => row.identity?.definitionId === 'WOODCUTTER')) {
+  for (const building of buildings.filter(row => ['QUARRY', 'WOODCUTTER'].includes(row.identity?.definitionId))) {
     const id = building.id;
+    const quarry = building.identity.definitionId === 'QUARRY';
+    const name = quarry ? 'Steinbruch' : 'Holzfällerhütte';
+    const goods = quarry ? 'Stein' : 'Holz';
+    const worker = quarry ? 'Steinbrucharbeiter' : 'Holzfäller';
+    const activity = quarry ? 'quarrying' : 'woodcutting';
+    const resourceId = types.find(type => type.technicalName === (quarry ? 'stone' : 'wood'))?.id;
     const progress = owners.constructionProgress.find(row => row.buildingId === id);
     const ready = progress?.state === 'COMPLETED';
-    const wood = owners.buildingStocks.find(stock => stock.resourceTypeId === woodId && stock.buildingId === id)?.quantity ?? 0;
-    const work = units.find(unit => unit.woodcutting?.buildingId === id)?.woodcutting;
+    const quantity = owners.buildingStocks.find(stock => stock.resourceTypeId === resourceId && stock.buildingId === id)?.quantity ?? 0;
+    const work = units.find(unit => unit[activity]?.buildingId === id)?.[activity];
     const shipment = transport.shipments.get(id);
-    const stored = Math.max(0, wood - (shipment?.carrying ? shipment.amount : 0));
+    const stored = Math.max(0, quantity - (shipment?.carrying ? shipment.amount : 0));
     let action;
     if (!ready) {
       const builder = owners.workforceBindings.some(binding => binding.buildingId === id);
-      action = 'Baustelle wartet auf Bauholz';
+      action = quarry ? 'Baustelle wartet auf Holz und Stein' : 'Baustelle wartet auf Bauholz';
       if (builder) action = 'Bauarbeiter geht zur Baustelle';
-      if (progress?.progress > 0) action = `Bauarbeiter baut die Hütte · ${Math.round(progress.progress * 100)} %`;
+      if (progress?.progress > 0) action = `Bauarbeiter baut · ${Math.round(progress.progress * 100)} %`;
     } else if (shipment) {
-      action = shipment.carrying ? 'Träger bringt Holz zum Rathaus' : 'Träger holt Holz an der Hütte ab';
+      action = shipment.carrying ? `Träger bringt ${goods} zum Rathaus` : `Träger holt ${goods} ab`;
     } else if (stored) {
-      action = 'Holz liegt zur Abholung bereit';
+      action = `${goods} liegt zur Abholung bereit`;
     } else {
-      action = WORKER_ACTIONS[work?.phase] ?? 'Hütte wartet auf einen freien Holzfäller';
+      action = (quarry ? QUARRY_ACTIONS : WORKER_ACTIONS)[work?.phase] ?? `Wartet auf freien ${worker}`;
     }
-    huts.set(id, { id, ready, staffed: Boolean(work), action, stored, delivered: transport.deposits.get(id) ?? 0 });
+    huts.set(id, { id, ready, quarry, name, goods, worker, staffed: Boolean(work), action, stored, delivered: transport.deposits.get(id) ?? 0 });
   }
-  const delivered = [...transport.deposits.values()].reduce((sum, amount) => sum + amount, 0);
+  const delivered = [...huts.values()].filter(hut => hut.quarry).reduce((sum, hut) => sum + hut.delivered, 0);
   return { trees, persons, huts, delivered, arrivals: transport.arrivals };
 }
 
@@ -82,9 +96,9 @@ export function renderWoodcuttingProgress(view, root = document) {
   if (!output) return;
   output.hidden = !view;
   if (!view) return;
-  const hut = Array.from(view.huts.values()).at(-1);
-  const headline = view.delivered ? `${view.delivered} Holz im Rathaus angekommen` : 'Erste Holzlieferung';
-  const detail = hut?.action ?? 'Unter „Bauen“ eine Holzfällerhütte am Wald platzieren.';
+  const hut = Array.from(view.huts.values()).filter(site => site.quarry).at(-1);
+  const headline = view.delivered ? `${view.delivered} Stein im Rathaus angekommen` : 'Erste Steinlieferung';
+  const detail = hut?.action ?? 'Unter „Bauen“ einen Steinbruch bei den Felsen platzieren.';
   const title = output.querySelector('strong'), action = output.querySelector('span');
   if (title.textContent !== headline) title.textContent = headline;
   if (action.textContent !== detail) action.textContent = detail;

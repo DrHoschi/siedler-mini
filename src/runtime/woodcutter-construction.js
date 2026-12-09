@@ -1,3 +1,4 @@
+import { EXTRACTION_SITES } from '../domain/extraction-sites.js';
 import { BuildingConstructionProgressTransitionContract as Progress } from '../domain/building-construction-progress-transition-contract.js';
 import { ConstructionCompletionIntegration } from '../domain/construction-completion-integration.js';
 import { ConstructionDemandExistingLogisticsIntegration } from '../domain/construction-demand-existing-logistics-integration.js';
@@ -13,20 +14,17 @@ import { StableIdAllocator } from '../world/stable-id.js';
 import { withUpdatedOwners } from './update-authoritative-owners.js';
 import { findWorkerRoute } from './worker-route.js';
 
-// Existing b.lumberjack cost in data/buildings.json, in physical wood units.
-const WOOD_COST = 2;
 const BUILD_TIME_MS = 2500;
 const WALK_CELLS_PER_SECOND = 2.5;
-export const WOODCUTTER_CONSTRUCTION = 'WOODCUTTER_CONSTRUCTION';
 
-function requestMaterial(owners, building, demand, woodType) {
+function requestMaterial(owners, building, demand, typeId, cost, source) {
   const { resourceState, resourceClaims: claims, resourceDemands: demands } = owners;
   const requirements = new EconomicConstructionRequirementContract({ demands });
   const requirement = demand ? requirements.get(demand.id) : requirements.create({
     buildingId: building.id,
-    definitionId: woodType,
-    targetAmount: WOOD_COST,
-    metadata: { source: WOODCUTTER_CONSTRUCTION },
+    definitionId: typeId,
+    targetAmount: cost,
+    metadata: { source },
   });
   if (!requirement.remainingAmount) return owners;
 
@@ -102,20 +100,27 @@ function releaseBuilder(owners, worker) {
   };
 }
 
-function advanceSite(owners, building, builders, woodType, dtMs) {
+function advanceSite(owners, building, builders, dtMs) {
   let progress = owners.constructionProgress.find(row => row.buildingId === building.id);
   if (progress?.state === 'COMPLETED') return owners;
   if (!progress) {
     progress = Progress.define({ buildingId: building.id });
     owners = withUpdatedOwners(owners, { constructionProgress: Object.freeze([...owners.constructionProgress, progress]) });
   }
-  const demand = owners.resourceDemands.ids().map(id => owners.resourceDemands.get(id)).find(value =>
-    value.consumerId === building.id && value.metadata.source === WOODCUTTER_CONSTRUCTION);
-  if (!demand || demand.remainingAmount) return requestMaterial(owners, building, demand, woodType);
-
-  const material = owners.buildingStocks.find(stock =>
-    stock.buildingId === building.id && stock.resourceTypeId === woodType);
-  if (demand.fulfilledAmount !== WOOD_COST || (material?.quantity ?? 0) < WOOD_COST) return owners;
+  const site = EXTRACTION_SITES[building.identity.definitionId];
+  const materials = new Map();
+  let ready = true;
+  for (const [name, cost] of Object.entries(site.cost)) {
+    const typeId = owners.resourceState.definitionIds().find(id => owners.resourceState.getDefinition(id).technicalName === name);
+    if (!typeId) return owners;
+    const demand = owners.resourceDemands.ids().map(id => owners.resourceDemands.get(id)).find(row =>
+      row.consumerId === building.id && row.definitionId === typeId && row.metadata.source === site.construction);
+    if (!demand || demand.remainingAmount) owners = requestMaterial(owners, building, demand, typeId, cost, site.construction);
+    const stock = owners.buildingStocks.find(row => row.buildingId === building.id && row.resourceTypeId === typeId);
+    if (demand?.fulfilledAmount !== cost || (stock?.quantity ?? 0) < cost) ready = false;
+    materials.set(stock, cost);
+  }
+  if (!ready) return owners;
 
   const assignment = builderAssignment(owners, building, builders);
   const worker = assignment.worker;
@@ -143,7 +148,7 @@ function advanceSite(owners, building, builders, woodType, dtMs) {
   if (next.state === 'COMPLETED') {
     ConstructionCompletionIntegration.complete({ previousProgress: progress, transitions: [next], progress: next });
     changes.buildingStocks = Object.freeze(owners.buildingStocks.map(stock =>
-      stock === material ? BuildingStockMutationContract.remove(stock, WOOD_COST) : stock));
+      materials.has(stock) ? BuildingStockMutationContract.remove(stock, materials.get(stock)) : stock));
     Object.assign(changes, releaseBuilder(owners, worker));
   }
   return withUpdatedOwners(owners, changes);
@@ -153,12 +158,10 @@ export function advanceWoodcutterConstruction(composition, dtMs) {
   if (!(dtMs > 0) || !Number.isFinite(dtMs)) return composition;
   let owners = composition.authoritative;
   const huts = owners.domains.buildings.ids().map(id => owners.domains.buildings.get(id)).filter(building =>
-    building.identity?.definitionId === 'WOODCUTTER' && building.lifecycle?.state === 'EXISTS');
+    EXTRACTION_SITES[building.identity?.definitionId] && building.lifecycle?.state === 'EXISTS');
   if (!huts.length) return composition;
   const builders = owners.workforceProfiles.filter(profile => profile.capabilities.includes('CAN_BUILD'));
   if (!builders.some(profile => owners.domains.units.get(profile.personId)?.residentOrigin === 'NEW_GAME_FOUNDER')) return composition;
-  const wood = owners.resourceState.definitionIds().find(id => owners.resourceState.getDefinition(id).technicalName === 'wood');
-  if (!wood) return composition;
-  for (const hut of huts) owners = advanceSite(owners, hut, builders, wood, dtMs);
+  for (const hut of huts) owners = advanceSite(owners, hut, builders, dtMs);
   return owners === composition.authoritative ? composition : Object.freeze({ ...composition, authoritative: owners });
 }

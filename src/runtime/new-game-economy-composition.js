@@ -1,5 +1,5 @@
 import { WorldStore } from '../world/world-store.js';
-import { seedStartingForest } from '../world/starting-forest.js';
+import { seedStartingForest, seedStartingOutcrops } from '../world/starting-forest.js';
 import { MapStructure } from '../world/map-structure.js';
 import { CoreDomainStores } from '../domain/core-domain-stores.js';
 import { BuildingIdentityOwnershipContract } from '../domain/building-identity-ownership-contract.js';
@@ -50,6 +50,7 @@ function createComposition(started) {
       lifecycle:BuildingLifecycleStateContract.define({ buildingId }), position:{ x:2, y:2 },
     }, { id:buildingId });
     seedStartingForest(world, map, domains);
+    seedStartingOutcrops(world, map, domains);
     const housing = Housing.defineHousing({ buildingIdentity:hq.identity, capacity:NEW_GAME_ECONOMY_BASELINE.founderCount, populationPolicy:'NO_AUTO_POPULATION' });
     housingCapabilities.push(housing);
     const pending=Progress.define({ buildingId }), inProgress=Progress.advance(pending,0.5), complete=Progress.advance(inProgress,1);

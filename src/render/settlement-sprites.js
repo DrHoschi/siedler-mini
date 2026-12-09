@@ -1,12 +1,12 @@
 // A mobile-sized sheet of frames from the project's building, character and tree atlases.
-const SPRITE_INDEX = Object.freeze({ hq: 0, hut: 1, tree: 2, stump: 3, lumberjack: 4, felling: 5, carrier: 6, builder: 7, settler: 8, logs: 9 });
+const SPRITE_INDEX = Object.freeze({ hq: 0, hut: 1, tree: 2, stump: 3, lumberjack: 4, felling: 5, carrier: 6, builder: 7, settler: 8, logs: 9, quarry: 10, rock: 11, miner: 12, stone: 13 });
 let sheet;
 
 export function drawSettlementSprite(ctx, name, x, y, size) {
   if (typeof Image === 'undefined' || typeof ctx.drawImage !== 'function') return false;
   if (!sheet) {
     sheet = new Image();
-    sheet.src = new URL('../../assets/woodcutting-scene.webp', import.meta.url).href;
+    sheet.src = new URL('../../assets/extraction-scene.webp', import.meta.url).href;
   }
   if (!sheet.complete || !sheet.naturalWidth) return false;
   const index = SPRITE_INDEX[name];

@@ -1,30 +1,33 @@
+import { EXTRACTION_SITES } from '../domain/extraction-sites.js';
 import { BuildingWorkAreaAuthority } from '../domain/building-work-area-authority.js';
 import { ConstructionCompletionIntegration } from '../domain/construction-completion-integration.js';
 import { OperationalBuildingAdmissionContract } from '../domain/operational-building-admission-contract.js';
 import { OperationalBuildingWorkforceRequirementEligibilityContract as WorkforceEligibility } from '../domain/operational-building-workforce-requirement-eligibility-contract.js';
 import { OperationalBuildingWorkforceAssignmentIntegration as WorkforceAssignment } from '../domain/operational-building-workforce-assignment-integration.js';
-import { settleHarvestedWood } from '../domain/harvested-wood-output.js';
+import { settleExtractedResource } from '../domain/harvested-wood-output.js';
 import { findWorkerRoute } from './worker-route.js';
 import { DirectTargetMovementExecution } from '../transport/direct-target-movement-execution.js';
-import { seedStartingForest } from '../world/starting-forest.js';
+import { seedStartingForest, seedStartingOutcrops } from '../world/starting-forest.js';
 import { StableIdAllocator } from '../world/stable-id.js';
 import { withUpdatedOwners } from './update-authoritative-owners.js';
 
-const FELLING_TIME_MS = 1400;
 const WALK_CELLS_PER_SECOND = 2;
 const founderWorlds = new WeakMap();
 
 function isFounderSettlement(owners) {
   if (!founderWorlds.has(owners.world)) {
     const hasFounders = Object.values(owners.domains.units.snapshot().items).some(unit => unit.residentOrigin === 'NEW_GAME_FOUNDER');
-    // Older IM-38 saves predate tree entities. Add terrain once to their original settlement.
-    if (hasFounders) seedStartingForest(owners.world, owners.map, owners.domains);
+    // Older IM-38 saves predate source entities. Add terrain once to their original settlement.
+    if (hasFounders) {
+      seedStartingForest(owners.world, owners.map, owners.domains);
+      seedStartingOutcrops(owners.world, owners.map, owners.domains);
+    }
     founderWorlds.set(owners.world, hasFounders);
   }
   return founderWorlds.get(owners.world);
 }
 
-function bindLumberjack(owners, hut, progress) {
+function bindWorker(owners, hut, progress, site) {
   const candidates = owners.workforceProfiles.map(profile => ({
     profile, state: owners.workforceAssignments.find(state => state.personId === profile.personId),
   }));
@@ -32,7 +35,7 @@ function bindLumberjack(owners, hut, progress) {
     constructionCompletion: ConstructionCompletionIntegration.fromProgress(progress), lifecycle: hut.lifecycle,
   });
   const requirement = WorkforceEligibility.defineRequirement({
-    operationalAdmission: admission, count: 1, requiredSpecialization: 'LUMBERJACK', requiredCapabilities: ['CAN_LUMBERJACK'],
+    operationalAdmission: admission, count: 1, requiredSpecialization: site.worker, requiredCapabilities: [site.capability],
   });
   const eligibility = WorkforceEligibility.evaluate({ requirement, candidates });
   if (!eligibility.requirementSatisfied) return owners;
@@ -65,26 +68,26 @@ function workArea(owners, hut) {
 
 const key = position => Math.floor(position.x) + ',' + Math.floor(position.y);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const idle = buildingId => ({ buildingId, treeId: null, phase: 'IDLE' });
+const idle = (buildingId, site) => ({ buildingId, [site.target]: null, phase: 'IDLE' });
 
-function writeActivity(owners, worker, activity, position = worker.position) {
+function writeActivity(site, owners, worker, activity, position = worker.position) {
   owners.domains.units.update(worker.id, unit => {
-    unit.woodcutting = activity;
+    unit[site.activity] = activity;
     unit.position = position;
   });
 }
 
-function chooseTarget(owners, hut, worker, area, blocked) {
+function chooseTarget(owners, hut, worker, area, blocked, site) {
   if (!area.valid) return null;
-  const claimed = new Set(Object.values(owners.domains.units.snapshot().items).map(unit => unit.woodcutting?.treeId).filter(Boolean));
-  const trees = Object.values(owners.world.snapshot().entities).filter(entity => entity.kind === 'tree'
-    && entity.state === 'STANDING' && !claimed.has(entity.id)
+  const claimed = new Set(Object.values(owners.domains.units.snapshot().items).map(unit => unit[site.activity]?.[site.target]).filter(Boolean));
+  const sources = Object.values(owners.world.snapshot().entities).filter(entity => entity.kind === site.sourceKind
+    && entity.state === site.available && !claimed.has(entity.id)
     && distance(entity.position, { x: area.cx, y: area.cy }) <= area.radius);
-  trees.sort((a, b) => distance(a.position, hut.position) - distance(b.position, hut.position) || a.id.localeCompare(b.id));
-  for (const tree of trees) {
-    const path = findWorkerRoute(owners.map, blocked, worker.position, tree.position);
-    if (path && findWorkerRoute(owners.map, blocked, tree.position, hut.position, true)) {
-      return { buildingId: hut.id, treeId: tree.id, phase: 'TO_TREE', path };
+  sources.sort((a, b) => distance(a.position, hut.position) - distance(b.position, hut.position) || a.id.localeCompare(b.id));
+  for (const source of sources) {
+    const path = findWorkerRoute(owners.map, blocked, worker.position, source.position);
+    if (path && findWorkerRoute(owners.map, blocked, source.position, hut.position, true)) {
+      return { buildingId: hut.id, [site.target]: source.id, phase: site.outbound, path };
     }
   }
   return null;
@@ -117,47 +120,47 @@ function walk(owners, worker, work, destination, blocked, dtMs) {
   return { position, path: path.slice(index), arrived: index === path.length };
 }
 
-function advanceWorker(owners, hut, worker, dtMs, blocked) {
+function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
   const area = workArea(owners, hut);
-  const work = worker.woodcutting;
+  const work = worker[site.activity];
   if (!work || work.phase === 'IDLE') {
-    const target = chooseTarget(owners, hut, worker, area, blocked);
-    if (target || !work) writeActivity(owners, worker, target ?? idle(hut.id));
+    const target = chooseTarget(owners, hut, worker, area, blocked, site);
+    if (target || !work) writeActivity(site, owners, worker, target ?? idle(hut.id, site));
     return owners;
   }
-  const tree = owners.world.get(work.treeId);
+  const source = owners.world.get(work[site.target]);
   const returning = work.phase === 'RETURNING';
-  if (!tree || (!returning && (tree.state !== 'STANDING' || !area.valid
-    || distance(tree.position, { x: area.cx, y: area.cy }) > area.radius))) {
-    writeActivity(owners, worker, idle(hut.id));
+  if (!source || (!returning && (source.state !== site.available || !area.valid
+    || distance(source.position, { x: area.cx, y: area.cy }) > area.radius))) {
+    writeActivity(site, owners, worker, idle(hut.id, site));
     return owners;
   }
-  if (work.phase === 'FELLING') {
+  if (work.phase === site.extracting) {
     const elapsedMs = work.elapsedMs + dtMs;
-    if (elapsedMs < FELLING_TIME_MS) {
-      writeActivity(owners, worker, { ...work, elapsedMs });
+    if (elapsedMs < site.workMs) {
+      writeActivity(site, owners, worker, { ...work, elapsedMs });
     } else {
-      owners.world.update(tree.id, draft => {
-        draft.state = 'FELLED';
-        draft.felledBy = worker.id;
+      owners.world.update(source.id, draft => {
+        draft.state = site.exhausted;
+        draft[site.harvestedBy] = worker.id;
         draft.sourceBuildingId = hut.id;
       });
-      writeActivity(owners, worker, { buildingId: hut.id, treeId: tree.id, phase: 'RETURNING' });
+      writeActivity(site, owners, worker, { buildingId: hut.id, [site.target]: source.id, phase: 'RETURNING' });
     }
     return owners;
   }
-  if (returning && (tree.state !== 'FELLED' || tree.felledBy !== worker.id || tree.sourceBuildingId !== hut.id)) return owners;
-  const step = walk(owners, worker, work, returning ? hut.position : tree.position, blocked, dtMs);
+  if (returning && (source.state !== site.exhausted || source[site.harvestedBy] !== worker.id || source.sourceBuildingId !== hut.id)) return owners;
+  const step = walk(owners, worker, work, returning ? hut.position : source.position, blocked, dtMs);
   if (!step.path) {
-    if (!returning) writeActivity(owners, worker, idle(hut.id));
+    if (!returning) writeActivity(site, owners, worker, idle(hut.id, site));
   } else if (!step.arrived) {
-    writeActivity(owners, worker, { ...work, path: step.path }, step.position);
+    writeActivity(site, owners, worker, { ...work, path: step.path }, step.position);
   } else if (!returning) {
-    writeActivity(owners, worker, { buildingId: hut.id, treeId: tree.id, phase: 'FELLING', elapsedMs: 0 }, step.position);
+    writeActivity(site, owners, worker, { buildingId: hut.id, [site.target]: source.id, phase: site.extracting, elapsedMs: 0 }, step.position);
   } else {
-    const wood = owners.resourceState.definitionIds().find(id => owners.resourceState.getDefinition(id).technicalName === 'wood');
-    const next = settleHarvestedWood(owners, { buildingId: hut.id, treeId: tree.id, resourceTypeId: wood });
-    writeActivity(next, worker, idle(hut.id), step.position);
+    const resourceTypeId = owners.resourceState.definitionIds().find(id => owners.resourceState.getDefinition(id).technicalName === site.resource);
+    const next = settleExtractedResource(owners, { buildingId: hut.id, sourceId: source.id, resourceTypeId }, site);
+    writeActivity(site, next, worker, idle(hut.id, site), step.position);
     return next;
   }
   return owners;
@@ -168,20 +171,21 @@ export function advanceWoodcutters(composition, dtMs) {
   let owners = composition.authoritative;
   if (!isFounderSettlement(owners)) return composition;
   const buildings = Object.values(owners.domains.buildings.snapshot().items).filter(b => b.lifecycle?.state === 'EXISTS');
-  const huts = buildings.filter(b => b.identity?.definitionId === 'WOODCUTTER');
+  const huts = buildings.filter(b => EXTRACTION_SITES[b.identity?.definitionId]);
   if (!huts.length) return composition;
   const blocked = new Set(buildings.map(b => key(b.position)));
   for (const hut of huts) {
+    const site = EXTRACTION_SITES[hut.identity.definitionId];
     const progress = owners.constructionProgress.find(row => row.buildingId === hut.id);
     if (progress?.state !== 'COMPLETED') continue;
-    if (!owners.workforceBindings.some(row => row.buildingId === hut.id)) owners = bindLumberjack(owners, hut, progress);
+    if (!owners.workforceBindings.some(row => row.buildingId === hut.id)) owners = bindWorker(owners, hut, progress, site);
     const binding = owners.workforceBindings.find(row => row.buildingId === hut.id);
     if (!binding) continue;
     const workerState = owners.workforceAssignments.find(row => row.assignmentId === binding.assignmentId && row.availability === 'ASSIGNED');
     if (!workerState) continue;
     const worker = owners.domains.units.get(workerState.personId);
-    if (owners.workforceProfiles.find(p => p.personId === worker.id)?.specialization !== 'LUMBERJACK') continue;
-    owners = advanceWorker(owners, hut, worker, dtMs, blocked);
+    if (owners.workforceProfiles.find(p => p.personId === worker.id)?.specialization !== site.worker) continue;
+    owners = advanceWorker(owners, hut, worker, dtMs, blocked, site);
   }
   return owners === composition.authoritative ? composition : Object.freeze({ ...composition, authoritative: owners });
 }

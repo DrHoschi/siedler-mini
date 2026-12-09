@@ -1,3 +1,4 @@
+import { FORESTRY, QUARRY } from '../domain/extraction-sites.js';
 import { ProductionCycleTimeContract as Time } from '../domain/production-cycle-time-contract.js';
 import { parseStableId } from '../world/stable-id.js';
 import { housingPopulationPolicyFields } from '../domain/housing-home-capacity-integration-contract.js';
@@ -553,7 +554,7 @@ function validateRebindingContinuity(snapshot, workforceAssignments, refs, colle
   }
 }
 
-function validateWoodcutting(snapshot, collector) {
+function validateExtraction(snapshot, collector, site) {
   const entities = snapshot.world?.state?.entities ?? {};
   const units = snapshot.domains?.units?.state?.items ?? {};
   const buildings = snapshot.domains?.buildings?.state?.items ?? {};
@@ -562,37 +563,37 @@ function validateWoodcutting(snapshot, collector) {
     && p.x >= 0 && p.x < dimensions?.width && p.y >= 0 && p.y < dimensions?.height;
   const standingTargets = new Set();
 
-  for (const tree of Object.values(entities).filter(entity => entity?.kind === 'tree')) {
-    if (!onMap(tree.position) || !['STANDING', 'FELLED'].includes(tree.state)) {
+  for (const tree of Object.values(entities).filter(entity => entity?.kind === site.sourceKind)) {
+    if (!onMap(tree.position) || ![site.available, site.exhausted].includes(tree.state)) {
       collector.add('INVALID_TREE', `world.state.entities.${tree.id}`);
     }
   }
   for (const unit of Object.values(units)) {
-    const work = unit?.woodcutting;
+    const work = unit?.[site.activity];
     if (work === undefined) continue;
-    const path = `domains.units.state.items.${unit.id}.woodcutting`;
+    const path = `domains.units.state.items.${unit.id}.${site.activity}`;
     const binding = snapshot.authoritative?.workforceBindings?.find?.(row => row?.buildingId === work?.buildingId);
     const assignment = snapshot.authoritative?.workforceAssignments?.find?.(row => row?.personId === unit.id);
-    if (!work || buildings[work.buildingId]?.identity?.definitionId !== 'WOODCUTTER' || !binding
+    if (!work || buildings[work.buildingId]?.identity?.definitionId !== site.building || !binding
       || assignment?.availability !== 'ASSIGNED' || assignment.assignmentId !== binding.assignmentId
-      || !onMap(unit.position) || !['IDLE', 'TO_TREE', 'FELLING', 'RETURNING'].includes(work.phase)) {
+      || !onMap(unit.position) || !['IDLE', site.outbound, site.extracting, 'RETURNING'].includes(work.phase)) {
       collector.add('INVALID_WOODCUTTER_ACTIVITY', path);
       continue;
     }
-    const tree = entities[work.treeId];
+    const tree = entities[work[site.target]];
     if (work.phase === 'IDLE') {
-      if (work.treeId !== null) collector.add('INVALID_WOODCUTTER_TARGET', path);
+      if (work[site.target] !== null) collector.add('INVALID_WOODCUTTER_TARGET', path);
     } else if (work.phase === 'RETURNING') {
-      if (tree?.kind !== 'tree' || tree.state !== 'FELLED' || tree.felledBy !== unit.id || tree.sourceBuildingId !== work.buildingId) {
+      if (tree?.kind !== site.sourceKind || tree.state !== site.exhausted || tree[site.harvestedBy] !== unit.id || tree.sourceBuildingId !== work.buildingId) {
         collector.add('INVALID_HARVESTED_TREE', path);
       }
     } else {
-      if (tree?.kind !== 'tree' || tree.state !== 'STANDING' || standingTargets.has(work.treeId)) {
+      if (tree?.kind !== site.sourceKind || tree.state !== site.available || standingTargets.has(work[site.target])) {
         collector.add('INVALID_WOODCUTTER_TARGET', path);
       }
-      standingTargets.add(work.treeId);
+      standingTargets.add(work[site.target]);
     }
-    if (work.phase === 'FELLING' && (!Number.isFinite(work.elapsedMs) || work.elapsedMs < 0)) collector.add('INVALID_FELLING_TIME', path);
+    if (work.phase === site.extracting && (!Number.isFinite(work.elapsedMs) || work.elapsedMs < 0)) collector.add('INVALID_FELLING_TIME', path);
     if (work.path !== undefined && (!Array.isArray(work.path) || !work.path.every(onMap))) collector.add('INVALID_WOODCUTTER_PATH', path);
   }
 }
@@ -747,7 +748,8 @@ export class PostIM13SaveGameValidationContract {
         }
       );
       validateRebindingContinuity(snapshot, workforceAssignments, refs, collector);
-      validateWoodcutting(snapshot, collector);
+      validateExtraction(snapshot, collector, FORESTRY);
+      validateExtraction(snapshot, collector, QUARRY);
       validateSettlementFences(auth?.settlementFences, collector);
       validateSettlementEffectReceipts(auth?.settlementEffectReceipts, auth?.settlementFences, snapshot, collector);
       const times = auth?.definitions?.productionCycleTimes, progressions = auth?.productionCycleProgressions;

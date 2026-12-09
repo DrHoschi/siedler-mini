@@ -124,9 +124,9 @@ function buildingProjection(selected, authoritative) {
     : selected.visibleState ?? housing?.status ?? workforce[0]?.assignment?.availability ?? null;
 
   const details = [];
-  if (hut?.ready) details.push(hut.staffed ? 'Holzfäller zugewiesen' : 'Arbeitsplatz frei', `Holz an der Hütte ${hut.stored}`, `An das Rathaus geliefert ${hut.delivered}`);
-  const received = scene?.arrivals.get(selected.id) ?? 0;
-  if (hq) details.push(`Aus Holzfällerhütten geliefert ${received}`);
+  if (hut?.ready) details.push(hut.staffed ? hut.worker + ' zugewiesen' : 'Arbeitsplatz frei', `${hut.goods} vor Ort ${hut.stored}`, `An das Rathaus geliefert ${hut.delivered}`);
+  const received = scene?.arrivals.get(selected.id + '/wood') ?? 0;
+  if (hq) details.push(`Holz geliefert ${received}`, `Stein geliefert ${scene.arrivals.get(selected.id + '/stone') ?? 0}`);
   if (construction) details.push(`Baufortschritt ${Math.round(Number(construction.progress ?? 0) * 100)}%`);
   if (housing) details.push(`Wohnen ${housing.occupancy}/${housing.capacity}`);
   if (workforce.length) details.push(`Arbeitskräfte ${workforce.length}`);
@@ -135,12 +135,12 @@ function buildingProjection(selected, authoritative) {
   return deepFreeze({
     kind: 'building',
     id: selected.id,
-    title: hut ? 'Holzfällerhütte' : hq ? 'Rathaus' : definitionLabel(selected.definitionId),
+    title: hut ? hut.name : hq ? 'Rathaus' : definitionLabel(selected.definitionId),
     definitionId: selected.definitionId ?? null,
     primaryStatus,
     primaryStatusLabel: hut?.action ?? lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
     blockingReason: null,
-    metric: hut?.ready ? `${hut.stored} Holz am Lager` : hq && received ? `${received} Holz geliefert` : housing ? `Wohnen ${housing.occupancy}/${housing.capacity}`
+    metric: hut?.ready ? `${hut.stored} ${hut.goods} am Lager` : hq && received ? `${received} Holz geliefert` : housing ? `Wohnen ${housing.occupancy}/${housing.capacity}`
       : construction ? `Bau ${Math.round(Number(construction.progress ?? 0) * 100)}%`
         : null,
     details,

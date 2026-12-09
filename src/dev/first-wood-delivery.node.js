@@ -64,7 +64,55 @@ try {
   assert.equal(woodStock(hqId), 19);
   assert.deepEqual(game.domains.units.ids(), founders);
   assert.deepEqual(Object.values(hud).map(item => item.textContent), ['19', '20', '100', '6']);
-  console.log('First wood delivery passed: build 20 → 18, harvest at hut, reload in transit, deliver 18 → 19.');
+  // Continue the established wood settlement through the older slot, then keep
+  // the new quarry save separate while both industries share the same carrier.
+  game.runtime.pause();
+  await game.saveToBrowserStorage();
+  const storage = window.localStorage;
+  const oldKey = 'neue-siedler.savegame.first-wood.v2';
+  const newKey = game.browserSaveGameStorage.key;
+  const previous = storage.getItem(newKey);
+  storage.setItem(oldKey, previous);
+  storage.removeItem(newKey);
+  await import('../main.js?quarry-migration');
+  game = window.CleanRuntime;
+  assert.equal(game.continueFromBrowserStorage().status, 'CONTINUED');
+  game.runtime.scheduler.pause();
+  const quarry = createPlayerPlacementConfirmCancelInteraction({ runtime: game, placementController: {
+    getState: () => ({ status: 'ACTIVE', definitionId: 'QUARRY', targetCellId: game.map.cellIdAt(5, 3) }),
+    deactivate() {},
+  } }).confirm().commitResult.buildingId;
+  assert.ok(quarry);
+  const stone = owners().resourceState.definitionIds().find(id => owners().resourceState.getDefinition(id).technicalName === 'stone');
+  const stones = id => owners().buildingStocks.find(row => row.buildingId === id && row.resourceTypeId === stone)?.quantity ?? 0;
+  const miner = () => game.domains.units.get(owners().workforceProfiles.find(p => p.specialization === 'QUARRY_WORKER').personId);
+  advanceUntil(() => miner().quarrying?.phase === 'MINING', 'worker mining a real deposit');
+  assert.equal(stones(hqId), 19);
+  const source = miner().quarrying.outcropId;
+  await reload(4);
+  assert.equal(miner().quarrying.outcropId, source);
+  advanceUntil(() => miner().quarrying?.phase === 'RETURNING', 'mined stone en route to quarry');
+  assert.equal(owners().world.get(source).state, 'EXHAUSTED');
+  assert.equal(stones(quarry), 0);
+  advanceUntil(() => stones(quarry) === 1, 'stone deposited at quarry');
+  assert.equal(stones(hqId), 19);
+  const stoneInTransit = () => owners().transportExecutions.find(execution => {
+    const job = game.domains.jobs.get(execution.jobId);
+    return execution.state === 'TO_DROPOFF' && job.definitionId === stone && job.targetId === hqId;
+  });
+  advanceUntil(stoneInTransit, 'carrier returning with stone');
+  const shipment = stoneInTransit().jobId;
+  await reload(5);
+  assert.equal(stoneInTransit().jobId, shipment);
+  assert.equal(hud['#hud-stone'].textContent, '19');
+  advanceUntil(() => stones(hqId) === 20, 'stone delivered to town hall');
+  assert.equal(game.domains.jobs.get(shipment).status, 'RELEASED');
+  assert.equal(hud['#hud-stone'].textContent, '20');
+  await reload(6);
+  assert.deepEqual(game.domains.units.ids(), founders);
+  assert.equal(stones(hqId), 20);
+  assert.equal(storage.getItem(oldKey), previous);
+  console.log('Wood and stone production passed, including shared carrier, local stocks and six reloads.');
 } finally {
   game.runtime.pause();
 }

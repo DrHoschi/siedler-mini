@@ -117,12 +117,12 @@ export class AuthoritativeConstructionPlacementContract {
       world: Object.freeze({ x: targetCell.world.x, y: targetCell.world.y }),
     });
 
-    const standingTree = Object.values(this.#world?.snapshot().entities ?? {}).find(record => {
-      if (record.kind !== 'tree' || record.state !== 'STANDING') return false;
+    const occupiedSource = Object.values(this.#world?.snapshot().entities ?? {}).find(record => {
+      if (!(record.kind === 'tree' && record.state === 'STANDING') && !(record.kind === 'outcrop' && record.state === 'AVAILABLE')) return false;
       const grid = worldToGrid(mapSnapshot.map, record.position);
       return grid.x === cell.grid.x && grid.y === cell.grid.y;
     });
-    if (occupiedByBuildingId || standingTree) {
+    if (occupiedByBuildingId || occupiedSource) {
       return deepFreeze({
         kind: 'authoritative-construction-placement-evaluation',
         valid: false,
@@ -131,7 +131,7 @@ export class AuthoritativeConstructionPlacementContract {
         cell,
         occupiedBy: occupiedByBuildingId
           ? Object.freeze({ kind: 'building', id: occupiedByBuildingId })
-          : Object.freeze({ kind: 'tree', id: standingTree.id }),
+          : Object.freeze({ kind: occupiedSource.kind, id: occupiedSource.id }),
       });
     }
 

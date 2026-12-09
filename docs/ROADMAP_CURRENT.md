@@ -1,3 +1,11 @@
+## First playable stone delivery · 2026-12-09
+
+`feature/first-stone-delivery` builds on the iPhone-tested wood milestone. A quarry costs one wood and one stone (b.quarry). The shared carrier supplies the construction site. The builder completes it, then the quarry worker walks to an available stone outcrop inside the editable work area. Each outcrop supplies one stone and remains exhausted after extraction. The worker first returns the stone to local stock. The HQ credits it on carrier arrival. The first cycle shows 20 → 19 → 20 stone, with six original founders. Wood and stone production share the workforce and existing transport system.
+
+The playable entry is [Neue Siedler](https://drhoschi.github.io/siedler-mini/spiel/). Continue supports existing wood-version saves and writes into the new version’s own slot. The integrated regression runs both industries together and restores during construction, mining and transport. A physical iPhone test for stone delivery is open.
+
+---
+
 ## First playable wood delivery · 2026-12-09
 
 Working branch: `feature/first-wood-delivery`, from the published modular IM-38 commit `5f030b9dbf6cd5eaee05a3b1cf055ae48785a643`. IM-37 remains the last frozen baseline. The IM-38 physical-device acceptance and freeze remain open.

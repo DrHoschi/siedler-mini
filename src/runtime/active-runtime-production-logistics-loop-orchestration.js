@@ -55,8 +55,8 @@ export class ActiveRuntimeProductionLogisticsLoopOrchestration {
       if (demand.metadata.resourceId!==resource.id || demand.metadata.sourceBuildingId!==resource.ownerId || demand.metadata.hqBuildingId!==job.targetId || demand.metadata.resourceTypeId!==job.definitionId) throw new Error('source-bound HQ demand mismatch');
       supply.publishSourceBoundOutputToHq({dispatch,delivery,deliveryCommit,reservationId:reservation.id,workforceState:worker,hqBuildingId:job.targetId,allocateReservationId:()=>ids.next('transport-reservation')});
     } else {
-      if (demand.metadata?.source === 'WOODCUTTER_CONSTRUCTION') {
-        if (state.domains.buildings.get(job.targetId)?.identity?.definitionId !== 'WOODCUTTER' ||
+      if (['WOODCUTTER_CONSTRUCTION', 'QUARRY_CONSTRUCTION'].includes(demand.metadata?.source)) {
+        if (state.domains.buildings.get(job.targetId)?.identity?.definitionId !== (demand.metadata.source === 'QUARRY_CONSTRUCTION' ? 'QUARRY' : 'WOODCUTTER') ||
             state.domains.buildings.get(reservation.sourceBuildingId)?.identity?.definitionId !== 'HQ') {
           throw new Error('construction delivery requires HQ source and woodcutter site');
         }

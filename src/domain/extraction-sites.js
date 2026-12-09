@@ -1,0 +1,18 @@
+// Field names for forestry retain the V2 wood-delivery save format.
+export const FORESTRY = Object.freeze({
+  building: 'WOODCUTTER', worker: 'LUMBERJACK', capability: 'CAN_LUMBERJACK',
+  resource: 'wood', sourceKind: 'tree', available: 'STANDING', exhausted: 'FELLED',
+  activity: 'woodcutting', target: 'treeId', harvestedBy: 'felledBy',
+  outbound: 'TO_TREE', extracting: 'FELLING', workMs: 1400, receipt: 'harvest-tree:',
+  construction: 'WOODCUTTER_CONSTRUCTION', cost: Object.freeze({ wood: 2 }),
+});
+
+export const QUARRY = Object.freeze({
+  building: 'QUARRY', worker: 'QUARRY_WORKER', capability: 'CAN_QUARRY',
+  resource: 'stone', sourceKind: 'outcrop', available: 'AVAILABLE', exhausted: 'EXHAUSTED',
+  activity: 'quarrying', target: 'outcropId', harvestedBy: 'minedBy',
+  outbound: 'TO_OUTCROP', extracting: 'MINING', workMs: 3200, receipt: 'extract-stone:',
+  construction: 'QUARRY_CONSTRUCTION', cost: Object.freeze({ wood: 1, stone: 1 }),
+});
+
+export const EXTRACTION_SITES = Object.freeze({ WOODCUTTER: FORESTRY, QUARRY });

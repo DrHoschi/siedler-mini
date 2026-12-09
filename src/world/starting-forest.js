@@ -15,3 +15,18 @@ export function seedStartingForest(world, map, domains) {
   }
   world.update(map.mapId, draft => { draft.metadata = { ...draft.metadata, startingForest: 1 }; });
 }
+
+// Each outcrop supplies one stone. Depleted sites remain in the saved world.
+export function seedStartingOutcrops(world, map, domains) {
+  if (map.map().metadata?.startingOutcrops === 1) return;
+  const occupied = new Set([...Object.values(domains.buildings.snapshot().items),
+    ...Object.values(world.snapshot().entities).filter(entity => entity.kind === 'tree')]
+    .filter(entity => entity.position)
+    .map(entity => Math.floor(entity.position.x) + ',' + Math.floor(entity.position.y)));
+  for (const [x, y] of [[6, 0], [7, 1], [7, 2], [6, 4], [1, 5], [0, 3]]) {
+    if (map.contains(x, y) && !occupied.has(x + ',' + y)) {
+      world.create('outcrop', { position: { x: x + 0.5, y: y + 0.5 }, state: 'AVAILABLE' });
+    }
+  }
+  world.update(map.mapId, draft => { draft.metadata.startingOutcrops = 1; });
+}
