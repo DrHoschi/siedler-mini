@@ -88,7 +88,7 @@ export function createPlayerWorkAreaIntegration({
   }
 
   function syncEntry() {
-    if (editing) return;
+    if (editing) { setHidden(contextPanel, true); return; }
     const id = selectedBuildingId();
     const projection = projectionFor(id);
     const eligible = projection?.eligible === true;

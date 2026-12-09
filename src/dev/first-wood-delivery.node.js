@@ -1,0 +1,70 @@
+// Exercise the real player entry with its normal scheduler and persistent owners.
+import assert from 'node:assert/strict';
+import { hud } from './player-entry-test-dom.js';
+import { createPlayerPlacementConfirmCancelInteraction } from '../ui/player-placement-confirm-cancel-interaction.js';
+import '../main.js';
+import '../ui/runtime-hud-projection.js';
+
+let game = window.CleanRuntime;
+const owners = () => game.getActiveRuntimeComposition().authoritative;
+const woodStock = buildingId => owners().buildingStocks.find(stock =>
+  stock.buildingId === buildingId && owners().resourceState.getDefinition(stock.resourceTypeId).technicalName === 'wood')?.quantity ?? 0;
+
+function advanceUntil(predicate, description) {
+  for (let step = 0; step < 1000; step++) {
+    if (predicate()) return;
+    game.runtime.scheduler.step(100);
+  }
+  assert.fail('Timed out waiting for ' + description);
+}
+
+async function reload(saveNumber) {
+  game.runtime.pause();
+  assert.equal((await game.saveToBrowserStorage()).status, 'SAVED');
+  await import('../main.js?wood-reload=' + saveNumber);
+  game = window.CleanRuntime;
+  const result = game.continueFromBrowserStorage();
+  assert.equal(result.status, 'CONTINUED', result.error ?? result.reason);
+  game.runtime.scheduler.pause();
+}
+
+try {
+  assert.equal(game.im21fNewGameLifecycle.startFresh().status, 'STARTED');
+  game.runtime.scheduler.pause();
+  const founders = game.domains.units.ids();
+  assert.equal(founders.length, 6);
+  const [hqId] = game.domains.buildings.ids();
+  assert.equal(woodStock(hqId), 20);
+  const placement = createPlayerPlacementConfirmCancelInteraction({ runtime: game, placementController: {
+    getState: () => ({ status: 'ACTIVE', definitionId: 'WOODCUTTER', targetCellId: game.map.cellIdAt(4, 3) }),
+    deactivate() {},
+  } });
+  const placed = placement.confirm();
+  assert.equal(placed.status, 'COMMITTED');
+  const hutId = placed.commitResult.buildingId;
+  advanceUntil(() => owners().constructionProgress.some(row => row.buildingId === hutId && row.state === 'IN_PROGRESS'), 'builder at site');
+  assert.equal(woodStock(hqId), 18);
+  await reload(1);
+  advanceUntil(() => owners().productionEffectReceipts.some(row => row.buildingId === hutId), 'first log at hut');
+  assert.equal(woodStock(hutId), 1);
+  assert.equal(woodStock(hqId), 18);
+  assert.equal(hud['#hud-wood'].textContent, '18');
+  const outputInTransit = () => owners().transportExecutions.find(execution =>
+    execution.state === 'TO_DROPOFF' && game.domains.jobs.get(execution.jobId).targetId === hqId);
+  advanceUntil(outputInTransit, 'first log carried to town hall');
+  const jobId = outputInTransit().jobId;
+  await reload(2);
+  assert.equal(outputInTransit().jobId, jobId);
+  assert.equal(woodStock(hqId), 18);
+  advanceUntil(() => woodStock(hqId) > 18, 'first arrival at the town hall');
+  assert.equal(woodStock(hqId), 19);
+  assert.equal(hud['#hud-wood'].textContent, '19');
+  assert.equal(game.domains.jobs.get(jobId).status, 'RELEASED');
+  await reload(3);
+  assert.equal(woodStock(hqId), 19);
+  assert.deepEqual(game.domains.units.ids(), founders);
+  assert.deepEqual(Object.values(hud).map(item => item.textContent), ['19', '20', '100', '6']);
+  console.log('First wood delivery passed: build 20 → 18, harvest at hut, reload in transit, deliver 18 → 19.');
+} finally {
+  game.runtime.pause();
+}

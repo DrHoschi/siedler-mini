@@ -70,17 +70,21 @@ export class ProductionInputDemandReconnectionIntegration {
     if (current) {
       const amount = (stock?.quantity ?? 0) + claims.consumedAmount(current.id);
       if (current.definitionId !== typeId || current.ownerId !== hqId) throw new Error('existing IM-33 HQ resource does not match stock owner/type');
+      const revived = current.state === 'CONSUMED' && (stock?.quantity ?? 0) > 0;
       if (current.amount !== amount) resourceState.setAmount(current.id, amount);
+      // A returning delivery can replenish an exhausted HQ. Previous claims
+      // still count, while the newly arrived units are available to logistics.
+      if (revived) claims.syncResourceState(current.id);
       if (current.location?.kind !== 'owner' || current.location?.refId !== hqId) {
         resourceState.relocate(current.id, { kind: 'owner', refId: hqId }, hqId);
       }
       return Object.freeze({
         kind: 'production-input-demand-reconnection-materialization',
-        status: current.amount === amount ? 'ALREADY_MATERIALIZED' : 'RECONCILED',
+        status: current.amount === amount && !revived ? 'ALREADY_MATERIALIZED' : 'RECONCILED',
         hqBuildingId: hqId,
         resourceTypeId: typeId,
         resource: resourceState.get(current.id),
-        mutation: current.amount !== amount,
+        mutation: current.amount !== amount || revived,
       });
     }
 

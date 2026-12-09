@@ -142,6 +142,13 @@ export function runIM33SelfTest() {
     });
     assert.equal(reconnected.resource.amount, 2);
     assert.equal(owners.resourceClaims.availableAmount('resource:00000933'), 0);
+    const refilled = IM33.materializeHqStock({
+      domains: owners.domains, resourceState: owners.resourceState, claims: owners.resourceClaims,
+      buildingStocks: [BuildingStockContract.define({ buildingId: f.hq.id, resourceTypeId: f.boards.id, quantity: 1 })],
+      hqBuildingId: f.hq.id, resourceTypeId: f.boards.id,
+    });
+    assert.equal(refilled.resource.state, 'AVAILABLE');
+    assert.equal(owners.resourceClaims.availableAmount(refilled.resource.id), 1);
   });
   check(results, 'wrong-target-non-hq-is-rejected', () => {
     const f = fixture();

@@ -553,6 +553,50 @@ function validateRebindingContinuity(snapshot, workforceAssignments, refs, colle
   }
 }
 
+function validateWoodcutting(snapshot, collector) {
+  const entities = snapshot.world?.state?.entities ?? {};
+  const units = snapshot.domains?.units?.state?.items ?? {};
+  const buildings = snapshot.domains?.buildings?.state?.items ?? {};
+  const dimensions = snapshot.map?.dimensions;
+  const onMap = p => Number.isFinite(p?.x) && Number.isFinite(p?.y)
+    && p.x >= 0 && p.x < dimensions?.width && p.y >= 0 && p.y < dimensions?.height;
+  const standingTargets = new Set();
+
+  for (const tree of Object.values(entities).filter(entity => entity?.kind === 'tree')) {
+    if (!onMap(tree.position) || !['STANDING', 'FELLED'].includes(tree.state)) {
+      collector.add('INVALID_TREE', `world.state.entities.${tree.id}`);
+    }
+  }
+  for (const unit of Object.values(units)) {
+    const work = unit?.woodcutting;
+    if (work === undefined) continue;
+    const path = `domains.units.state.items.${unit.id}.woodcutting`;
+    const binding = snapshot.authoritative?.workforceBindings?.find?.(row => row?.buildingId === work?.buildingId);
+    const assignment = snapshot.authoritative?.workforceAssignments?.find?.(row => row?.personId === unit.id);
+    if (!work || buildings[work.buildingId]?.identity?.definitionId !== 'WOODCUTTER' || !binding
+      || assignment?.availability !== 'ASSIGNED' || assignment.assignmentId !== binding.assignmentId
+      || !onMap(unit.position) || !['IDLE', 'TO_TREE', 'FELLING', 'RETURNING'].includes(work.phase)) {
+      collector.add('INVALID_WOODCUTTER_ACTIVITY', path);
+      continue;
+    }
+    const tree = entities[work.treeId];
+    if (work.phase === 'IDLE') {
+      if (work.treeId !== null) collector.add('INVALID_WOODCUTTER_TARGET', path);
+    } else if (work.phase === 'RETURNING') {
+      if (tree?.kind !== 'tree' || tree.state !== 'FELLED' || tree.felledBy !== unit.id || tree.sourceBuildingId !== work.buildingId) {
+        collector.add('INVALID_HARVESTED_TREE', path);
+      }
+    } else {
+      if (tree?.kind !== 'tree' || tree.state !== 'STANDING' || standingTargets.has(work.treeId)) {
+        collector.add('INVALID_WOODCUTTER_TARGET', path);
+      }
+      standingTargets.add(work.treeId);
+    }
+    if (work.phase === 'FELLING' && (!Number.isFinite(work.elapsedMs) || work.elapsedMs < 0)) collector.add('INVALID_FELLING_TIME', path);
+    if (work.path !== undefined && (!Array.isArray(work.path) || !work.path.every(onMap))) collector.add('INVALID_WOODCUTTER_PATH', path);
+  }
+}
+
 function validateSettlementFences(value, collector) {
   const path = 'authoritative.settlementFences';
   if (!isObject(value)) {
@@ -703,6 +747,7 @@ export class PostIM13SaveGameValidationContract {
         }
       );
       validateRebindingContinuity(snapshot, workforceAssignments, refs, collector);
+      validateWoodcutting(snapshot, collector);
       validateSettlementFences(auth?.settlementFences, collector);
       validateSettlementEffectReceipts(auth?.settlementEffectReceipts, auth?.settlementFences, snapshot, collector);
       const times = auth?.definitions?.productionCycleTimes, progressions = auth?.productionCycleProgressions;

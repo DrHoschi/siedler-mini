@@ -1,3 +1,4 @@
+import { withUpdatedOwners } from './update-authoritative-owners.js';
 import { OperationalBuildingProductionRecipeIntegration } from '../domain/operational-building-production-recipe-integration.js';
 import { OperationalProductionExecution } from '../domain/operational-production-execution.js';
 import { ProductionInputExistingLogisticsIntegration } from '../domain/production-input-existing-logistics-integration.js';
@@ -54,7 +55,7 @@ export class ActiveRuntimeProductionSupplyOrchestration {
     });
     if(!allocateReservationId&&offset!==reservationIds.length)throw new Error('unused IM-24 transport reservation ids');
     if(nextReservations.length!==existing.length){
-      this.#publish(Object.freeze({...composition,authoritative:Object.freeze({...owners,buildingStockTransportReservations:Object.freeze(nextReservations)})}));
+      this.#publish(Object.freeze({...composition,authoritative:withUpdatedOwners(owners,{buildingStockTransportReservations:Object.freeze(nextReservations)})}));
     }
     return Object.freeze({kind:'im24-active-runtime-production-supply-result',status:'BLOCKED_INPUT',buildingId,execution,admission,connections:Object.freeze(connections),productionTriggered:false});
   }
@@ -68,7 +69,7 @@ export class ActiveRuntimeProductionSupplyOrchestration {
     stocks=replaceBy(stocks,settled.sourceStock,stockKey);stocks=replaceBy(stocks,settled.targetStock,stockKey);
     const reservations=replaceBy(requireArray(owners.buildingStockTransportReservations,'buildingStockTransportReservations'),settled.reservation,reservationKey);
     const workforce=replaceBy(requireArray(owners.workforceAssignments,'workforceAssignments'),settled.workforceState,workforceKey);
-    const next=Object.freeze({...composition,authoritative:Object.freeze({...owners,buildingStocks:stocks,buildingStockTransportReservations:reservations,workforceAssignments:workforce})});
+    const next=Object.freeze({...composition,authoritative:withUpdatedOwners(owners,{buildingStocks:stocks,buildingStockTransportReservations:reservations,workforceAssignments:workforce})});
     this.#publish(next);
     return Object.freeze({kind:'im24-delivered-supply-publication',status:'DELIVERED_TO_BUILDING_STOCK',settlement:settled,consistency,productionTriggered:false});
   }
@@ -94,7 +95,7 @@ export class ActiveRuntimeProductionSupplyOrchestration {
     stocks=replaceBy(stocks,result.sourceStock,stockKey);stocks=replaceBy(stocks,result.targetStock,stockKey);
     const reservations=replaceBy(requireArray(owners.buildingStockTransportReservations,'buildingStockTransportReservations'),result.reservation,reservationKey);
     const workforce=replaceBy(requireArray(owners.workforceAssignments,'workforceAssignments'),result.workforceState,workforceKey);
-    const next=Object.freeze({...composition,authoritative:Object.freeze({...owners,buildingStocks:stocks,buildingStockTransportReservations:reservations,workforceAssignments:workforce})});
+    const next=Object.freeze({...composition,authoritative:withUpdatedOwners(owners,{buildingStocks:stocks,buildingStockTransportReservations:reservations,workforceAssignments:workforce})});
     this.#publish(next);
     const reconnection=this.reconnectHqIntakeToProductionInputs({
       hqBuildingId:result.hqBuildingId,
@@ -134,7 +135,7 @@ export class ActiveRuntimeProductionSupplyOrchestration {
       return result;
     });
     if(created){
-      this.#publish(Object.freeze({...composition,authoritative:Object.freeze({...owners,buildingStockTransportReservations:Object.freeze(nextReservations)})}));
+      this.#publish(Object.freeze({...composition,authoritative:withUpdatedOwners(owners,{buildingStockTransportReservations:Object.freeze(nextReservations)})}));
     }
     return Object.freeze({kind:'im36-settled-output-hq-delivery-demand-trigger-publication',status:results.some(result=>result.status==='TRIGGERED')?'TRIGGERED':'NOT_TRIGGERED',results:Object.freeze(results),mutation:created>0});
   }
@@ -174,7 +175,7 @@ export class ActiveRuntimeProductionSupplyOrchestration {
     if(!allocateReservationId&&offset!==reservationIds.length)throw new Error('unused IM-33 transport reservation ids');
     const changed=nextReservations.length!==owners.buildingStockTransportReservations.length;
     if(changed){
-      this.#publish(Object.freeze({...composition,authoritative:Object.freeze({...owners,buildingStockTransportReservations:Object.freeze(nextReservations)})}));
+      this.#publish(Object.freeze({...composition,authoritative:withUpdatedOwners(owners,{buildingStockTransportReservations:Object.freeze(nextReservations)})}));
     }
     return Object.freeze({kind:'im33-hq-intake-production-input-demand-reconnection',status:'RECONNECTED',materialization,connections:Object.freeze(connections),mutation:materialization.mutation||changed});
   }

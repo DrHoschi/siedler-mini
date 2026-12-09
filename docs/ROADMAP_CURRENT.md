@@ -1,3 +1,13 @@
+## First playable wood delivery · 2026-12-09
+
+Working branch: `feature/first-wood-delivery`, from the published modular IM-38 commit `5f030b9dbf6cd5eaee05a3b1cf055ae48785a643`. IM-37 remains the last frozen baseline. The IM-38 physical-device acceptance and freeze remain open.
+
+New Game starts six founders at their HQ with 20 wood, 20 stone and 100 gold. Placing a woodcutter hut requests two wood from HQ. The carrier delivers materials and the builder walks to the site before construction advances. The completed hut employs the existing lumberjack, who fells a standing tree in the building's work area and carries one log back. The normal logistics loop picks up the local output and credits HQ upon delivery. The visible HQ stock for the first cycle is 20 → 18 → 19. The map shows worker movement, the felled stump and the delivery. Further trees in reach are processed while available.
+
+Regression: `npm run test:first-wood` exercises the running entry with saves during construction, on the trip to HQ and after arrival. Chromium and WebKit with iPhone-size touch input exercised the player controls on the local candidate. The preview has its own save slot and may read a compatible existing IM-38 save. Physical iPhone/Safari acceptance is outstanding.
+
+---
+
 ## Separate legacy and development deployment - 2026-11-16
 
 Authorized scope: deliver the unchanged legacy game at /siedler-mini/ and the modular IM-38 game at /siedler-mini/test/. This changes delivery only, without a main merge, freeze marker, or gameplay changes.

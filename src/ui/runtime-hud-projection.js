@@ -11,15 +11,20 @@ function resourceAmountByTechnicalName(runtime, technicalName) {
   if (!resourceState || typeof resourceState.snapshot !== 'function') {
     throw new TypeError('authoritative ResourceState snapshot required');
   }
-  const snapshot = resourceState.snapshot();
-  const definitions = Object.values(snapshot?.definitions?.items || {});
-  const definitionIds = new Set(definitions.filter(value => value?.technicalName === technicalName).map(value => value.id));
-  if (definitionIds.size === 0) return 0;
-  return Object.values(snapshot?.resources?.items || {}).reduce((sum, value) => {
-    if (!definitionIds.has(value?.definitionId) || value?.state === 'CONSUMED') return sum;
-    const amount = Number(value?.amount);
-    return Number.isSafeInteger(amount) && amount > 0 ? sum + amount : sum;
-  }, 0);
+  const owners = composition.authoritative;
+  const definitions = Object.values(resourceState.definitionSnapshot().items);
+  const ids = new Set(definitions.filter(value => value.technicalName === technicalName).map(value => value.id));
+  const founderHousing = owners.housingCapabilities?.some(housing => housing.populationPolicy === 'NO_AUTO_POPULATION');
+  if (!founderHousing) {
+    // Older diagnostic saves expose loose world resources rather than the founder HQ inventory.
+    return Object.values(resourceState.snapshot().resources.items).reduce((total, resource) =>
+      total + (ids.has(resource.definitionId) && resource.state !== 'CONSUMED' ? resource.amount : 0), 0);
+  }
+  const hqs = Object.values(owners.domains.buildings.snapshot().items)
+    .filter(building => building.identity?.definitionId === 'HQ');
+  const hqIds = new Set(hqs.map(building => building.id));
+  return owners.buildingStocks.reduce((total, stock) =>
+    total + (ids.has(stock.resourceTypeId) && hqIds.has(stock.buildingId) ? stock.quantity : 0), 0);
 }
 
 function freezeViewModel({ woodAmount, stoneAmount, populationCount, goldBalance }) {

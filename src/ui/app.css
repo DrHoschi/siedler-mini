@@ -223,3 +223,30 @@ button{touch-action:manipulation}
   .player-system-actions button{min-height:38px}
   .player-system-card p{font-size:.7rem}
 }
+
+.woodcutting-progress{
+  position:absolute;z-index:4;right:12px;bottom:calc(12px + var(--safe-bottom));
+  max-width:min(360px,calc(100% - 24px));padding:9px 13px;
+  display:grid;gap:3px;background:#202927f2;border:1px solid #49594e;
+  border-left:3px solid #a9bd7a;border-radius:9px;pointer-events:none;
+}
+.woodcutting-progress[hidden]{display:none}
+.woodcutting-progress strong{font-size:.78rem;color:#ecedce}
+.woodcutting-progress span{font-size:.74rem;line-height:1.35;color:#e0e5df}
+@media(max-width:760px){
+  .runtime-hud .hud-chip::before{content:"";width:14px;height:14px;flex-shrink:0;background-size:contain;background-repeat:no-repeat;background-position:center}
+  .hud-chip[data-hud-resource="wood"]::before{background-image:url('../../assets/icons/resources/wood.png')}
+  .hud-chip[data-hud-resource="stone"]::before{background-image:url('../../assets/icons/resources/stone.png')}
+  .hud-chip[data-hud-resource="gold"]::before{background-image:url('../../assets/icons/resources/gold.png')}
+  .hud-chip[data-hud-resource="population"]::before{background-image:url('../../assets/icons/resources/population.png')}
+  .runtime-hud .hud-chip b{display:block;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .woodcutting-progress{left:10px;right:auto}
+  .app-shell:has(.player-action-region section:not([hidden])) .woodcutting-progress{visibility:hidden}
+}
+
+@media(max-width:430px) and (orientation:portrait){
+  .shell-action[data-player-entry="runtime"][data-runtime-state]::after{
+    content:"";display:inline-block;width:16px;height:12px;border-block:2px solid currentColor;
+    background:linear-gradient(currentColor,currentColor) center / 100% 2px no-repeat;
+  }
+}

@@ -125,7 +125,7 @@ export class ResourceClaims {
       draft.items[claimId] = claim;
       draft.revision += 1;
     });
-    this.#syncResourceState(resourceId);
+    this.syncResourceState(resourceId);
     return this.get(claimId);
   }
 
@@ -138,7 +138,7 @@ export class ResourceClaims {
       draft.items[claimId].state = 'RELEASED';
       draft.revision += 1;
     });
-    this.#syncResourceState(claim.resourceId);
+    this.syncResourceState(claim.resourceId);
     return this.get(claimId);
   }
 
@@ -151,7 +151,7 @@ export class ResourceClaims {
       draft.items[claimId].state = 'CONSUMED';
       draft.revision += 1;
     });
-    this.#syncResourceState(claim.resourceId);
+    this.syncResourceState(claim.resourceId);
     return this.get(claimId);
   }
 
@@ -175,7 +175,7 @@ export class ResourceClaims {
     return claim;
   }
 
-  #syncResourceState(resourceId) {
+  syncResourceState(resourceId) {
     const resource = this.#requireResource(resourceId);
     const consumed = this.consumedAmount(resourceId);
     const reserved = this.reservedAmount(resourceId);

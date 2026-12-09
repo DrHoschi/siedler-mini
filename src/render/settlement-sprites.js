@@ -1,0 +1,15 @@
+// A mobile-sized sheet of frames from the project's building, character and tree atlases.
+const SPRITE_INDEX = Object.freeze({ hq: 0, hut: 1, tree: 2, stump: 3, lumberjack: 4, felling: 5, carrier: 6, builder: 7, settler: 8, logs: 9 });
+let sheet;
+
+export function drawSettlementSprite(ctx, name, x, y, size) {
+  if (typeof Image === 'undefined' || typeof ctx.drawImage !== 'function') return false;
+  if (!sheet) {
+    sheet = new Image();
+    sheet.src = new URL('../../assets/woodcutting-scene.webp', import.meta.url).href;
+  }
+  if (!sheet.complete || !sheet.naturalWidth) return false;
+  const index = SPRITE_INDEX[name];
+  ctx.drawImage(sheet, index % 4 * 96, Math.floor(index / 4) * 96, 96, 96, x - size / 2, y - size / 2, size, size);
+  return true;
+}

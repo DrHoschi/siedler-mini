@@ -19,9 +19,10 @@ function allocator(a) {
 function composition(state) { return Object.freeze({kind:'active-runtime-composition',authoritative:state}); }
 
 export class ActiveRuntimeProductionLogisticsLoopOrchestration {
-  #runtime; #get; #publish; #output; #reevaluate; #resolve; #adapters=new WeakMap(); #registrations=new Map(); #identity=null; #off; #flushing=false;
-  constructor({runtime,getComposition,publishComposition,outputAvailability,reEvaluation,resolveProductionContext}={}) {
+  #runtime; #carrierCellsPerSecond; #get; #publish; #output; #reevaluate; #resolve; #adapters=new WeakMap(); #registrations=new Map(); #identity=null; #off; #flushing=false;
+  constructor({runtime,getComposition,publishComposition,outputAvailability,reEvaluation,resolveProductionContext,carrierCellsPerSecond=10}={}) {
     if (!runtime?.scheduler?.onCompletedStep || typeof getComposition!=='function' || typeof publishComposition!=='function' || !outputAvailability?.publishSettledComposition || !reEvaluation?.requestSettledOutput || typeof resolveProductionContext!=='function') throw new TypeError('existing Runtime production/logistics seams required');
+    this.#carrierCellsPerSecond=carrierCellsPerSecond;
     this.#runtime=runtime;this.#get=getComposition;this.#publish=publishComposition;this.#output=outputAvailability;this.#reevaluate=reEvaluation;this.#resolve=resolveProductionContext;
     this.#off=runtime.scheduler.onCompletedStep(()=>this.flush());
   }
@@ -53,18 +54,24 @@ export class ActiveRuntimeProductionLogisticsLoopOrchestration {
     if (demand.metadata?.source==='IM-36_SETTLED_OUTPUT_HQ_DELIVERY') {
       if (demand.metadata.resourceId!==resource.id || demand.metadata.sourceBuildingId!==resource.ownerId || demand.metadata.hqBuildingId!==job.targetId || demand.metadata.resourceTypeId!==job.definitionId) throw new Error('source-bound HQ demand mismatch');
       supply.publishSourceBoundOutputToHq({dispatch,delivery,deliveryCommit,reservationId:reservation.id,workforceState:worker,hqBuildingId:job.targetId,allocateReservationId:()=>ids.next('transport-reservation')});
-    } else if (demand.metadata?.source==='IM-23_PRODUCTION_INPUT') {
-      if (demand.metadata.buildingId!==job.targetId || demand.metadata.resourceTypeId!==job.definitionId) throw new Error('production input demand mismatch');
-      // Missing input stock rows already mean zero to production readiness.
-      // Only the verified delivery settlement may publish the first target row.
+    } else {
+      if (demand.metadata?.source === 'WOODCUTTER_CONSTRUCTION') {
+        if (state.domains.buildings.get(job.targetId)?.identity?.definitionId !== 'WOODCUTTER' ||
+            state.domains.buildings.get(reservation.sourceBuildingId)?.identity?.definitionId !== 'HQ') {
+          throw new Error('construction delivery requires HQ source and woodcutter site');
+        }
+      } else if (demand.metadata?.source === 'IM-23_PRODUCTION_INPUT') {
+        if (demand.metadata.buildingId!==job.targetId || demand.metadata.resourceTypeId!==job.definitionId) throw new Error('production input demand mismatch');
+      } else throw new Error('unknown economic transport demand');
+      // Only verified delivery publishes the first stock row at the target.
       const targetStock=stock(job.targetId)??BuildingStockContract.define({buildingId:job.targetId,resourceTypeId:job.definitionId,quantity:0});
       supply.publishDeliveredBuildingStock({dispatch,delivery,deliveryCommit,reservation,workforceState:worker,sourceStock:stock(reservation.sourceBuildingId),targetStock});
-    } else throw new Error('production logistics publication requires IM-36 or IM-23 demand');
+    }
     return local.authoritative;
   }
   createTransportAdapter(options) {
     let adapter;
-    adapter=new PostContinueTransportExecutionAdapter({...options,
+    adapter=new PostContinueTransportExecutionAdapter({cellsPerSecond:this.#carrierCellsPerSecond,...options,
       publishDeliveredSupply:value=>this.publishDeliveredSupply(value),
       getSupplyState:state=>this.#get().authoritative.resourceState===state.resourceState?this.#get().authoritative:null,
       publishSupplyState:state=>{
@@ -141,7 +148,7 @@ export class ActiveRuntimeProductionLogisticsLoopOrchestration {
       const adapter=this.#transport();
       a=this.#get().authoritative;
       for (const job of a.domains.jobs.ids().slice().sort().map(id=>a.domains.jobs.get(id))) {
-        if (job.status!=='PENDING'||adapter.hasActiveExecution(job.id)) continue;
+        if (job.status!=='PENDING'||adapter.hasActiveResourceTransport(job.resourceId)) continue;
         const reservations=a.buildingStockTransportReservations.filter(r=>r.jobId===job.id&&r.state==='ACTIVE');
         if (reservations.length!==1) continue;
         const candidates=a.workforceProfiles.map(profile=>({profile,state:this.#get().authoritative.workforceAssignments.find(w=>w.personId===profile.personId)})).filter(candidate=>candidate.state?.availability==='FREE'&&a.domains.units.get(candidate.profile.personId)?.carrier&&CarrierContract.isSuitableForJob(a.domains.units.get(candidate.profile.personId).carrier,job));

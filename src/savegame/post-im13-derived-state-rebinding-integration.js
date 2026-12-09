@@ -102,43 +102,10 @@ function buildingLifecycle(state, buildingId) {
   return lifecycle;
 }
 
-function completionEvidence(progressInput) {
-  const progress = BuildingConstructionProgressTransitionContract.define(progressInput);
-  const pending = BuildingConstructionProgressTransitionContract.define({
-    buildingId: progress.buildingId,
-    progress: 0
-  });
-
-  if (progress.progress === 0) {
-    return ConstructionCompletionIntegration.complete({
-      previousProgress: pending,
-      transitions: [pending],
-      progress: pending
-    });
-  }
-
-  if (progress.progress < 1) {
-    const current = BuildingConstructionProgressTransitionContract.advance(pending, progress.progress);
-    return ConstructionCompletionIntegration.complete({
-      previousProgress: pending,
-      transitions: [current],
-      progress: current
-    });
-  }
-
-  const inProgress = BuildingConstructionProgressTransitionContract.advance(pending, 0.5);
-  const completed = BuildingConstructionProgressTransitionContract.advance(inProgress, 1);
-  return ConstructionCompletionIntegration.complete({
-    previousProgress: pending,
-    transitions: [inProgress, completed],
-    progress: completed
-  });
-}
-
 function deriveConstructionAndOperational(state) {
   const construction = frozenSorted(state.constructionProgress.map((progress) => {
     const normalized = BuildingConstructionProgressTransitionContract.define(progress);
-    const completion = completionEvidence(normalized);
+    const completion = ConstructionCompletionIntegration.fromProgress(normalized);
     return Object.freeze({
       kind: 'post-continue-construction-completion-projection',
       buildingId: normalized.buildingId,

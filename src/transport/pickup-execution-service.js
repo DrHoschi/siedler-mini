@@ -89,6 +89,18 @@ export class PickupExecutionService {
     });
   }
 
+  releaseCompleted(job) {
+    if (job?.status !== 'RELEASED') throw new Error('released transport job required to clear pickup cargo');
+    const cargo = this.#cargoByJob.get(job.id);
+    // Restored transports may start after their pickup.
+    if (!cargo) return;
+    if (cargo.resourceId !== job.resourceId || this.#jobByResource.get(job.resourceId) !== job.id) {
+      throw new Error('completed transport does not own pickup cargo');
+    }
+    this.#cargoByJob.delete(job.id);
+    this.#jobByResource.delete(job.resourceId);
+  }
+
   cargoForJob(jobId) {
     const id = asStableRef(jobId, 'jobId', 'transport-job');
     const cargo = this.#cargoByJob.get(id);

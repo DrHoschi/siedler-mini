@@ -15,6 +15,39 @@ function sameProgress(left, right) {
 }
 
 export class ConstructionCompletionIntegration {
+  static fromProgress(progressInput) {
+    const progress = BuildingConstructionProgressTransitionContract.define(progressInput);
+    const pending = BuildingConstructionProgressTransitionContract.define({
+      buildingId: progress.buildingId,
+      progress: 0
+    });
+
+    if (progress.progress === 0) {
+      return this.complete({
+        previousProgress: pending,
+        transitions: [pending],
+        progress: pending
+      });
+    }
+
+    if (progress.progress < 1) {
+      const current = BuildingConstructionProgressTransitionContract.advance(pending, progress.progress);
+      return this.complete({
+        previousProgress: pending,
+        transitions: [current],
+        progress: current
+      });
+    }
+
+    const inProgress = BuildingConstructionProgressTransitionContract.advance(pending, 0.5);
+    const completed = BuildingConstructionProgressTransitionContract.advance(inProgress, 1);
+    return this.complete({
+      previousProgress: pending,
+      transitions: [inProgress, completed],
+      progress: completed
+    });
+  }
+
   static complete({ previousProgress, transitions, progress } = {}) {
     const previous = requireProgress(previousProgress, 'previous progress');
     const current = requireProgress(progress, 'current progress');

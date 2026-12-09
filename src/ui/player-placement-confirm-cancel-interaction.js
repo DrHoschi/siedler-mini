@@ -14,7 +14,7 @@ export function createPlayerPlacementConfirmCancelInteraction({ placementControl
     if (currentRuntime.runtime.state !== 'RUNNING') {
       lastResult = deepFreeze({ kind: 'player-placement-confirm-result', status: 'REJECTED', reason: 'RUNTIME_NOT_RUNNING', commitResult: null }); return lastResult;
     }
-    const committer = new AuthoritativePlacementCommitBuildingRegistrationContract({ map: currentRuntime.map, domains: currentRuntime.domains });
+    const committer = new AuthoritativePlacementCommitBuildingRegistrationContract({ map: currentRuntime.map, domains: currentRuntime.domains, world: currentRuntime.world });
     const commitResult = committer.commit({ definitionId: state.definitionId, cellId: state.targetCellId });
     if (commitResult.status === 'COMMITTED') { placement.deactivate(); currentRuntime.renderCurrentWorld(); }
     lastResult = deepFreeze({ kind: 'player-placement-confirm-result', status: commitResult.status === 'COMMITTED' ? 'COMMITTED' : 'REJECTED', reason: commitResult.reason, commitResult }); return lastResult;

@@ -34,9 +34,9 @@ export class AuthoritativePlacementCommitBuildingRegistrationContract {
   #placement;
   #registration;
 
-  constructor({ map, domains } = {}) {
+  constructor({ map, domains, world } = {}) {
     this.#domains = requireDomains(domains);
-    this.#placement = new AuthoritativeConstructionPlacementContract({ map, domains });
+    this.#placement = new AuthoritativeConstructionPlacementContract({ map, domains, world });
     this.#registration = new BuildingRegistrationWorldOwnership({ domains });
   }
 

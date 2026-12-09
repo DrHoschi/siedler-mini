@@ -2,22 +2,7 @@
 import assert from 'node:assert/strict';
 const info=console.info;
 console.info=()=>{};
-const context=new Proxy({}, {get:(_target,key)=>key==='measureText'?()=>({width:10}):()=>{}});
-class Element {
-  dataset={};
-  setAttribute() {} removeAttribute() {} addEventListener() {}
-}
-class Canvas extends Element {
-  clientWidth=800; clientHeight=600;
-  getContext() {return context;}
-  getBoundingClientRect() {return {width:800,height:600,left:0,top:0};}
-}
-const hud=Object.fromEntries(['wood','stone','gold','population'].map(key=>['#hud-'+key,new Element()]));
-const canvas=new Canvas(), output=new Element(), status=new Element(), test=new Element(), storage=new Map();
-globalThis.Element=Element;
-globalThis.HTMLCanvasElement=Canvas;
-globalThis.window={devicePixelRatio:1,addEventListener(){},setInterval:()=>0,clearInterval(){},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}};
-globalThis.document={readyState:'loading',addEventListener(){},querySelector:s=>hud[s]??(s==='#game-canvas'?canvas:s==='#runtime-status'?status:s==='#test-status'?test:s==='[data-im19g-population-housing-gold-state]'?output:null),querySelectorAll:()=>[]};
+import { hud, output } from './player-entry-test-dom.js';
 const errors=[];
 process.on('unhandledRejection',e=>errors.push(String(e)));
 await import('../main.js');

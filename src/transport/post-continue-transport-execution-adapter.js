@@ -16,10 +16,12 @@ function positionFor(state, location) {
 }
 
 export class PostContinueTransportExecutionAdapter {
-  #state; #bindings = new Map(); #executions = new Map(); #terminalEvidence = new Map(); #movement = new Map(); #cargo = new Map();
+  #state; #cellsPerSecond; #bindings = new Map(); #executions = new Map(); #terminalEvidence = new Map(); #movement = new Map(); #cargo = new Map();
   #pickup = new PickupExecutionService(); #delivery = new DeliveryExecutionService(); #settlement; #completion; #publishSupply; #readSupply; #publishSupplyState; __carrierAssignments;
-  constructor({ state, transport, completionService = null, publishDeliveredSupply = null, getSupplyState = null, publishSupplyState = null } = {}) {
+  constructor({ state, transport, cellsPerSecond = 10, completionService = null, publishDeliveredSupply = null, getSupplyState = null, publishSupplyState = null } = {}) {
     if (!state?.domains || !transport?.carrierAssignments) throw new TypeError('restored transport owners required');
+    if (!Number.isFinite(cellsPerSecond) || cellsPerSecond <= 0) throw new RangeError('positive carrier speed required');
+    this.#cellsPerSecond = cellsPerSecond;
     this.#state = state;
     if (publishDeliveredSupply !== null && typeof publishDeliveredSupply !== 'function') throw new TypeError('delivered supply publication seam must be a function');
     this.#publishSupply = publishDeliveredSupply;
@@ -43,7 +45,7 @@ export class PostContinueTransportExecutionAdapter {
     if (descriptor?.recoveryAction === 'AWAIT_IM20F_COMPLETION_RECONCILIATION') throw new Error('DELIVERED recovery belongs to IM-20F');
     const binding = this.#bindings.get(descriptor?.jobId);
     if (!binding || binding.unitId !== descriptor.unitId) throw new Error(`missing restored transport binding: ${descriptor?.jobId}`);
-    return (dtMs = 100) => this.#tick(binding, Math.max(0.01, Number(dtMs) / 100));
+    return (dtMs = 100) => this.#tick(binding, Math.max(0.001, Number(dtMs) / 1000) * this.#cellsPerSecond);
   }
   installDispatch(dispatch) {
     const job = dispatch?.job, unitId = dispatch?.workforce?.personId;
@@ -69,13 +71,21 @@ export class PostContinueTransportExecutionAdapter {
     this.#publishSupplyState?.(this.#state);
     return true;
   }
+  #advance(binding, execution, pickupPosition, dropoffPosition, maxDistance) {
+    const movement = MovementTransportExecutionIntegration.advance({
+      execution, movement: this.#movement.get(binding.jobId), pickupPosition, dropoffPosition, maxDistance,
+    });
+    this.#movement.set(binding.jobId, movement);
+    // Rendering, saving and resumed movement read the same position.
+    this.#state.domains.units.update(binding.unitId, unit => { unit.position = movement.currentPosition; });
+    return movement;
+  }
   #tick(binding, maxDistance) {
     const id = binding.jobId; let execution = this.#executions.get(id);
     const pickupPosition = positionFor(this.#state, binding.job.sourceLocation);
     const dropoffPosition = positionFor(this.#state, { refId: binding.job.targetId });
     if (execution.state === 'TO_PICKUP') {
-      const movement = MovementTransportExecutionIntegration.advance({ execution, movement: this.#movement.get(id), pickupPosition, dropoffPosition, maxDistance });
-      this.#movement.set(id, movement);
+      const movement = this.#advance(binding, execution, pickupPosition, dropoffPosition, maxDistance);
       if (movement.state === 'IDLE') {
         const result = MovementTransportExecutionIntegration.pickupAfterArrival({ pickupService: this.#pickup, job: binding.job, assignment: binding.assignment, execution, resource: this.#state.resourceState.get(binding.job.resourceId), movement, pickupPosition, dropoffPosition });
         execution = result.execution; this.#cargo.set(id, result.cargo); this.#executions.set(id, execution);
@@ -87,8 +97,7 @@ export class PostContinueTransportExecutionAdapter {
       execution = result.execution; this.#executions.set(id, execution); return execution;
     }
     if (execution.state === 'TO_DROPOFF') {
-      const movement = MovementTransportExecutionIntegration.advance({ execution, movement: this.#movement.get(id), pickupPosition, dropoffPosition, maxDistance });
-      this.#movement.set(id, movement);
+      const movement = this.#advance(binding, execution, pickupPosition, dropoffPosition, maxDistance);
       if (movement.state === 'IDLE') {
         const delivered = MovementTransportExecutionIntegration.deliverAfterArrival({ deliveryService: this.#delivery, job: binding.job, assignment: binding.assignment, execution, cargo: this.#cargo.get(id), movement, pickupPosition, dropoffPosition });
         execution = delivered.execution;
@@ -129,7 +138,7 @@ export class PostContinueTransportExecutionAdapter {
     const candidates = matches.filter(value => value.state === 'ACTIVE');
     if (candidates.length > 1) throw new Error('ambiguous BuildingStock reservation for delivered transport');
     const demandSource = this.#state.resourceDemands.get(job.demandId)?.metadata?.source;
-    if (!candidates.length && ['IM-36_SETTLED_OUTPUT_HQ_DELIVERY', 'IM-23_PRODUCTION_INPUT'].includes(demandSource) && (linked.length !== 1 || linked[0].state !== 'RELEASED')) throw new Error('missing or ambiguous BuildingStock publication evidence for production logistics delivery');
+    if (!candidates.length && ['IM-36_SETTLED_OUTPUT_HQ_DELIVERY', 'IM-23_PRODUCTION_INPUT', 'WOODCUTTER_CONSTRUCTION'].includes(demandSource) && (linked.length !== 1 || linked[0].state !== 'RELEASED')) throw new Error('missing or ambiguous BuildingStock publication evidence for production logistics delivery');
     if (candidates.length) {
       if (!this.#publishSupply) return Object.freeze({ status: 'AWAITING_SUPPLY_PUBLICATION', jobId: job.id });
       const reservation = candidates[0];
@@ -145,6 +154,7 @@ export class PostContinueTransportExecutionAdapter {
       this.#publishSupplyState?.(this.#state);
     }
     const completion = this.#completion.complete({ settlementCommit: commit, execution });
+    this.#pickup.releaseCompleted(completion.job);
     this.#finalizeTerminal(job.id);
     return Object.freeze({ status: 'COMPLETED', completion });
   }
@@ -203,6 +213,9 @@ export class PostContinueTransportExecutionAdapter {
   }
   #completionAssignmentsSnapshot() { return this.#transportAssignments().snapshot(); }
   #transportAssignments() { return this.__carrierAssignments; }
+  hasActiveResourceTransport(resourceId) {
+    return [...this.#bindings.values()].some(binding => binding.job.resourceId === resourceId);
+  }
   hasActiveExecution(jobId) { return this.#executions.has(jobId); }
   executionForJob(jobId) { return this.#executions.get(jobId) ?? this.#terminalEvidence.get(jobId) ?? null; }
 }

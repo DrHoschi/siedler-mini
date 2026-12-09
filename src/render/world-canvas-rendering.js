@@ -1,3 +1,5 @@
+import { drawSettlementSprite } from './settlement-sprites.js';
+
 function deepFreeze(value) {
   if (value == null || typeof value !== 'object' || Object.isFrozen(value)) return value;
   for (const child of Object.values(value)) deepFreeze(child);
@@ -27,6 +29,8 @@ function sortById(entries) {
   return [...(entries ?? [])].sort((a, b) => String(a?.id ?? '').localeCompare(String(b?.id ?? '')));
 }
 
+const ROLE_SPRITES = Object.freeze({ CARRIER: 'carrier', BUILDER: 'builder', LUMBERJACK: 'lumberjack' });
+
 const DEFAULT_PALETTE = Object.freeze({
   worldGround: '#334a35',
   gridCell: '#708070',
@@ -45,7 +49,8 @@ export function buildWorldRenderCommands(projection, {
   offset = { x: 16, y: 16 },
   buildingSize = 18,
   personRadius = 5,
-  palette = DEFAULT_PALETTE
+  palette = DEFAULT_PALETTE,
+  woodcutting = null
 } = {}) {
   if (!projection || typeof projection !== 'object') throw new TypeError('projection required');
   if (!projection.map || projection.map.kind !== 'map') throw new TypeError('projection.map required');
@@ -92,32 +97,55 @@ export function buildWorldRenderCommands(projection, {
     });
   }
 
+  for (const tree of woodcutting?.trees ?? []) {
+    const standing = tree.state === 'STANDING';
+    commands.push({
+      type: 'fillCircle', role: 'tree', sourceId: tree.id, sprite: standing ? 'tree' : 'stump',
+      ...point(tree.position, scale, originOffset), radius: scale * (standing ? 0.41 : 0.19),
+      fillStyle: standing ? '#4e873e' : '#a07b4c',
+    });
+  }
+
   for (const building of sortById(projection.buildings)) {
     const buildingPoint = point(building.position, scale, originOffset);
+    const hut = woodcutting?.huts.get(building.id);
+    const sprite = woodcutting && (building.definitionId === 'HQ' ? 'hq' : hut?.ready ? 'hut' : null);
+    const size = woodcutting ? scale * 0.92 : bSize;
     commands.push({
       type: 'fillRect',
       role: 'building',
       sourceId: building.id,
       visibleState: building.visibleState ?? null,
+      ...(sprite ? { sprite } : {}),
+      ...(hut && !hut.ready ? { constructionSite: true } : {}),
       fillStyle: colors.building,
-      x: buildingPoint.x - bSize / 2,
-      y: buildingPoint.y - bSize / 2,
-      width: bSize,
-      height: bSize
+      x: buildingPoint.x - size / 2,
+      y: buildingPoint.y - size / 2,
+      width: size,
+      height: size
     });
+    if (hut?.ready && hut.stored > 0) {
+      commands.push({
+        type: 'fillCircle', role: 'wood-stack', sprite: 'logs', sourceId: building.id,
+        x: buildingPoint.x + size * 0.34, y: buildingPoint.y + size * 0.31,
+        radius: scale * 0.19, fillStyle: '#bb8d53',
+      });
+    }
   }
 
   for (const person of sortById(projection.persons)) {
     const personPoint = point(person.position, scale, originOffset);
+    const actor = woodcutting?.persons.get(person.id);
     commands.push({
       type: 'fillCircle',
       role: 'person',
       sourceId: person.id,
       visibleState: person.visibleState ?? null,
+      ...(actor ? { sprite: actor.phase === 'FELLING' ? 'felling' : ROLE_SPRITES[actor.role] ?? 'settler', carrying: actor.carrying } : {}),
       fillStyle: colors.person,
       x: personPoint.x,
       y: personPoint.y,
-      radius: pRadius
+      radius: actor ? 0.24 * scale : pRadius
     });
   }
 
@@ -144,6 +172,15 @@ export function executeWorldRenderCommands(ctx, commands, { width, height } = {}
         context.clearRect(0, 0, canvasWidth, canvasHeight);
         break;
       case 'fillRect':
+        if (command.sprite && drawSettlementSprite(context, command.sprite, command.x + command.width / 2, command.y + command.height / 2, command.width)) break;
+        if (command.constructionSite) {
+          context.fillStyle = '#795e40';
+          context.fillRect(command.x, command.y, command.width, command.height);
+          context.strokeStyle = '#e6bf77';
+          context.strokeRect(command.x, command.y, command.width, command.height);
+          drawSettlementSprite(context, 'logs', command.x + command.width / 2, command.y + command.height / 2, command.width * 0.66);
+          break;
+        }
         if (command.fillStyle) context.fillStyle = command.fillStyle;
         context.fillRect(command.x, command.y, command.width, command.height);
         break;
@@ -152,6 +189,10 @@ export function executeWorldRenderCommands(ctx, commands, { width, height } = {}
         context.strokeRect(command.x, command.y, command.width, command.height);
         break;
       case 'fillCircle':
+        if (command.sprite && drawSettlementSprite(context, command.sprite, command.x, command.y, command.radius * 2)) {
+          if (command.carrying) drawSettlementSprite(context, 'logs', command.x + command.radius / 2, command.y + command.radius / 3, command.radius);
+          break;
+        }
         if (command.fillStyle) context.fillStyle = command.fillStyle;
         context.beginPath();
         context.arc(command.x, command.y, command.radius, 0, Math.PI * 2);

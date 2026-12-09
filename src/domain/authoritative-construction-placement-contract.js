@@ -68,9 +68,11 @@ function targetCellFromSnapshot(snapshot, cellId) {
 export class AuthoritativeConstructionPlacementContract {
   #map;
   #buildings;
+  #world;
 
-  constructor({ map, domains } = {}) {
+  constructor({ map, domains, world } = {}) {
     this.#map = requireMap(map);
+    this.#world = world;
     this.#buildings = requireBuildingStore(domains);
   }
 
@@ -115,14 +117,21 @@ export class AuthoritativeConstructionPlacementContract {
       world: Object.freeze({ x: targetCell.world.x, y: targetCell.world.y }),
     });
 
-    if (occupiedByBuildingId) {
+    const standingTree = Object.values(this.#world?.snapshot().entities ?? {}).find(record => {
+      if (record.kind !== 'tree' || record.state !== 'STANDING') return false;
+      const grid = worldToGrid(mapSnapshot.map, record.position);
+      return grid.x === cell.grid.x && grid.y === cell.grid.y;
+    });
+    if (occupiedByBuildingId || standingTree) {
       return deepFreeze({
         kind: 'authoritative-construction-placement-evaluation',
         valid: false,
         reason: RESULT_REASON.TARGET_CELL_OCCUPIED,
         candidate,
         cell,
-        occupiedBy: Object.freeze({ kind: 'building', id: occupiedByBuildingId }),
+        occupiedBy: occupiedByBuildingId
+          ? Object.freeze({ kind: 'building', id: occupiedByBuildingId })
+          : Object.freeze({ kind: 'tree', id: standingTree.id }),
       });
     }
 

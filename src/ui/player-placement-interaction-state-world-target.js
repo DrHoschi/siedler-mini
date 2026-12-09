@@ -90,7 +90,6 @@ export function createPlayerPlacementInteractionController({ selectionController
     throw new TypeError('current runtime Map/Domain/render boundary required');
   }
 
-  const placement = new AuthoritativeConstructionPlacementContract({ map: runtime.map, domains: runtime.domains });
   let state = PlayerPlacementInteractionStateContract.inactive();
   const listeners = new Set();
   const metrics = { worldSamples: 0, targetUpdates: 0, multiTouchIgnored: 0, cancelledSamples: 0 };
@@ -117,6 +116,7 @@ export function createPlayerPlacementInteractionController({ selectionController
     if (state.status !== 'ACTIVE') return state;
     const renderResult = runtime.renderCurrentWorld();
     const targetCellId = resolveProjectedWorldTargetCell({ renderResult, point, map: runtime.map });
+    const placement = new AuthoritativeConstructionPlacementContract({ map: runtime.map, domains: runtime.domains, world: runtime.world });
     const evaluation = targetCellId == null
       ? null
       : placement.evaluate({ definitionId: state.definitionId, cellId: targetCellId });

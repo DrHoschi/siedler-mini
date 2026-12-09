@@ -1,3 +1,5 @@
+import { projectWoodcuttingView, SPECIALIST_NAMES } from './woodcutting-view.js';
+
 function deepFreeze(value) {
   if (value == null || typeof value !== 'object' || Object.isFrozen(value)) return value;
   for (const child of Object.values(value)) deepFreeze(child);
@@ -42,6 +44,9 @@ function lifecycleLabel(value) {
     AVAILABLE: 'Verfügbar',
     FULL: 'Belegt',
     ASSIGNED: 'Zugewiesen',
+    FREE: 'Frei',
+    OCCUPIED: 'Im Einsatz',
+    EXISTS: 'Aktiv',
     MOVING: 'Unterwegs',
   });
   return labels[value] ?? String(value);
@@ -105,6 +110,9 @@ function findTransportForPerson(authoritative, personId) {
 }
 
 function buildingProjection(selected, authoritative) {
+  const scene = projectWoodcuttingView(authoritative);
+  const hut = scene?.huts.get(selected.id);
+  const hq = scene && selected.definitionId === 'HQ';
   const construction = findConstruction(authoritative, selected.id);
   const housing = findHousing(authoritative, selected.id);
   const workforce = findWorkforceForBuilding(authoritative, selected.id);
@@ -116,6 +124,9 @@ function buildingProjection(selected, authoritative) {
     : selected.visibleState ?? housing?.status ?? workforce[0]?.assignment?.availability ?? null;
 
   const details = [];
+  if (hut?.ready) details.push(hut.staffed ? 'Holzfäller zugewiesen' : 'Arbeitsplatz frei', `Holz an der Hütte ${hut.stored}`, `An das Rathaus geliefert ${hut.delivered}`);
+  const received = scene?.arrivals.get(selected.id) ?? 0;
+  if (hq) details.push(`Aus Holzfällerhütten geliefert ${received}`);
   if (construction) details.push(`Baufortschritt ${Math.round(Number(construction.progress ?? 0) * 100)}%`);
   if (housing) details.push(`Wohnen ${housing.occupancy}/${housing.capacity}`);
   if (workforce.length) details.push(`Arbeitskräfte ${workforce.length}`);
@@ -124,12 +135,12 @@ function buildingProjection(selected, authoritative) {
   return deepFreeze({
     kind: 'building',
     id: selected.id,
-    title: definitionLabel(selected.definitionId),
+    title: hut ? 'Holzfällerhütte' : hq ? 'Rathaus' : definitionLabel(selected.definitionId),
     definitionId: selected.definitionId ?? null,
     primaryStatus,
-    primaryStatusLabel: lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
+    primaryStatusLabel: hut?.action ?? lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
     blockingReason: null,
-    metric: housing ? `Wohnen ${housing.occupancy}/${housing.capacity}`
+    metric: hut?.ready ? `${hut.stored} Holz am Lager` : hq && received ? `${received} Holz geliefert` : housing ? `Wohnen ${housing.occupancy}/${housing.capacity}`
       : construction ? `Bau ${Math.round(Number(construction.progress ?? 0) * 100)}%`
         : null,
     details,
@@ -144,6 +155,7 @@ function buildingProjection(selected, authoritative) {
 }
 
 function personProjection(selected, authoritative) {
+  const actor = projectWoodcuttingView(authoritative)?.persons.get(selected.id);
   const home = findHomeAssignment(authoritative, selected.id);
   const workforce = findWorkforceForPerson(authoritative, selected.id);
   const carrier = findCarrier(authoritative, selected.id);
@@ -162,10 +174,10 @@ function personProjection(selected, authoritative) {
   return deepFreeze({
     kind: 'person',
     id: selected.id,
-    title: 'Bewohner',
+    title: SPECIALIST_NAMES[actor?.role] ?? 'Bewohner',
     definitionId: null,
     primaryStatus,
-    primaryStatusLabel: lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
+    primaryStatusLabel: actor?.action ?? lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
     blockingReason: null,
     metric: carrier?.state ? `Träger · ${lifecycleLabel(carrier.state)}`
       : workforce?.availability ? `Arbeit · ${lifecycleLabel(workforce.availability)}`

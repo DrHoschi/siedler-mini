@@ -1,6 +1,6 @@
 export const RuntimeConfig = Object.freeze({
   product: 'Neue Siedler',
-  build: 'IM-38-AUTHORITATIVE-NEW-GAME-ECONOMY-BOOTSTRAP-TESTBUILD-1',
+  build: 'IM-38-FIRST-WOOD-DELIVERY-TESTBUILD-1',
   simulation: Object.freeze({
     fixedStepMs: 100,
     maxCatchUpSteps: 4,
