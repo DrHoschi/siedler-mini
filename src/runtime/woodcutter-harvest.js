@@ -7,7 +7,7 @@ import { OperationalBuildingWorkforceAssignmentIntegration as WorkforceAssignmen
 import { settleExtractedResource } from '../domain/harvested-wood-output.js';
 import { findWorkerRoute } from './worker-route.js';
 import { DirectTargetMovementExecution } from '../transport/direct-target-movement-execution.js';
-import { seedStartingForest, seedStartingOutcrops } from '../world/starting-forest.js';
+import { seedStartingForest, seedStartingOutcrops, seedFishingWater } from '../world/starting-forest.js';
 import { StableIdAllocator } from '../world/stable-id.js';
 import { withUpdatedOwners } from './update-authoritative-owners.js';
 
@@ -21,6 +21,10 @@ function isFounderSettlement(owners) {
     if (hasFounders) {
       seedStartingForest(owners.world, owners.map, owners.domains);
       seedStartingOutcrops(owners.world, owners.map, owners.domains);
+      seedFishingWater(owners.world, owners.map, owners.domains);
+      if (!owners.resourceState.definitionIds().some(id => owners.resourceState.getDefinition(id).technicalName === 'fish')) {
+        owners.resourceState.createDefinition({ technicalName: 'fish', label: 'Fisch' });
+      }
     }
     founderWorlds.set(owners.world, hasFounders);
   }
@@ -82,19 +86,28 @@ function chooseTarget(owners, hut, worker, area, blocked, site) {
   const claimed = new Set(Object.values(owners.domains.units.snapshot().items).map(unit => unit[site.activity]?.[site.target]).filter(Boolean));
   const sources = Object.values(owners.world.snapshot().entities).filter(entity => entity.kind === site.sourceKind
     && entity.state === site.available && !claimed.has(entity.id)
-    && distance(entity.position, { x: area.cx, y: area.cy }) <= area.radius);
+    && (site.building === 'FISHER' || distance(entity.position, { x: area.cx, y: area.cy }) <= area.radius));
   sources.sort((a, b) => distance(a.position, hut.position) - distance(b.position, hut.position) || a.id.localeCompare(b.id));
   for (const source of sources) {
-    const path = findWorkerRoute(owners.map, blocked, worker.position, source.position);
-    if (path && findWorkerRoute(owners.map, blocked, source.position, hut.position, true)) {
-      return { buildingId: hut.id, [site.target]: source.id, phase: site.outbound, path };
+    // The fisher casts from the bank at the hut, facing the adjacent pond.
+    const fishing = site.building === 'FISHER';
+    if (fishing && Math.abs(Math.floor(hut.position.x) - Math.floor(source.position.x))
+      + Math.abs(Math.floor(hut.position.y) - Math.floor(source.position.y)) !== 1) continue;
+    const hutCenter = { x: Math.floor(hut.position.x) + 0.5, y: Math.floor(hut.position.y) + 0.5 };
+    const destination = fishing ? {
+      x: hutCenter.x + 0.45 * (source.position.x - hutCenter.x),
+      y: hutCenter.y + 0.45 * (source.position.y - hutCenter.y),
+    } : source.position;
+    const path = findWorkerRoute(owners.map, blocked, worker.position, destination, fishing);
+    if (path && findWorkerRoute(owners.map, blocked, destination, hut.position, true)) {
+      return { buildingId: hut.id, [site.target]: source.id, phase: site.outbound, path, ...(fishing ? { bank: destination } : {}) };
     }
   }
   return null;
 }
 
 function walk(owners, worker, work, destination, blocked, dtMs) {
-  const returning = work.phase === 'RETURNING';
+  const returning = work.phase === 'RETURNING' || Boolean(work.bank);
   let path = work.path || [];
   const destKey = key(destination);
   if (!path.length || path.some(point => blocked.has(key(point)) && !(returning && key(point) === destKey))) {
@@ -131,7 +144,7 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
   const source = owners.world.get(work[site.target]);
   const returning = work.phase === 'RETURNING';
   if (!source || (!returning && (source.state !== site.available || !area.valid
-    || distance(source.position, { x: area.cx, y: area.cy }) > area.radius))) {
+    || (site.building !== 'FISHER' && distance(source.position, { x: area.cx, y: area.cy }) > area.radius)))) {
     writeActivity(site, owners, worker, idle(hut.id, site));
     return owners;
   }
@@ -150,7 +163,7 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
     return owners;
   }
   if (returning && (source.state !== site.exhausted || source[site.harvestedBy] !== worker.id || source.sourceBuildingId !== hut.id)) return owners;
-  const step = walk(owners, worker, work, returning ? hut.position : source.position, blocked, dtMs);
+  const step = walk(owners, worker, work, returning ? hut.position : work.bank ?? source.position, blocked, dtMs);
   if (!step.path) {
     if (!returning) writeActivity(site, owners, worker, idle(hut.id, site));
   } else if (!step.arrived) {
@@ -160,6 +173,12 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
   } else {
     const resourceTypeId = owners.resourceState.definitionIds().find(id => owners.resourceState.getDefinition(id).technicalName === site.resource);
     const next = settleExtractedResource(owners, { buildingId: hut.id, sourceId: source.id, resourceTypeId }, site);
+    if (site.building === 'FISHER') owners.world.update(source.id, draft => {
+      draft.catches++;
+      draft.state = site.available;
+      delete draft.caughtBy;
+      delete draft.sourceBuildingId;
+    });
     writeActivity(site, next, worker, idle(hut.id, site), step.position);
     return next;
   }

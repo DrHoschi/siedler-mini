@@ -43,7 +43,7 @@ export function installIM16EBrowserControls() {
   if (!placementController || !runtime || !confirmButton || !cancelButton) return null;
   const interaction = createPlayerPlacementConfirmCancelInteraction({ placementController, runtime });
   function sync() { const state = placementController.getState(); const active = state?.status === 'ACTIVE'; const running = runtime.runtime?.state === 'RUNNING'; confirmButton.disabled = !active || !state.targetCellId || !running; cancelButton.disabled = !active; confirmButton.dataset.targetCellId = state?.targetCellId ?? ''; return state; }
-  confirmButton.addEventListener('click', event => { event.stopPropagation(); const result = interaction.confirm(); if (resultEl) resultEl.textContent = result.status === 'COMMITTED' ? `COMMITTED ${result.commitResult.buildingId}` : result.status === 'REJECTED' ? `REJECTED ${result.reason}` : 'CONFIRM wartet auf aktives Ziel'; sync(); });
+  confirmButton.addEventListener('click', event => { event.stopPropagation(); const result = interaction.confirm(); if (resultEl) resultEl.textContent = result.status === 'COMMITTED' ? `COMMITTED ${result.commitResult.buildingId}` : result.reason === 'SHORE_REQUIRED' ? 'Freies Feld direkt neben dem Wasser wählen' : result.status === 'REJECTED' ? `REJECTED ${result.reason}` : 'CONFIRM wartet auf aktives Ziel'; sync(); });
   cancelButton.addEventListener('click', event => { event.stopPropagation(); interaction.cancel(); if (resultEl) resultEl.textContent = 'CANCELLED · NO BUILDING MUTATION'; sync(); });
   const timer = window.setInterval(sync, 80); sync();
   window.IM16EPlayerPlacementConfirmCancel = Object.freeze({ ...interaction, sync, destroyControls: () => window.clearInterval(timer) });

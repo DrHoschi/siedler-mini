@@ -15,4 +15,12 @@ export const QUARRY = Object.freeze({
   construction: 'QUARRY_CONSTRUCTION', cost: Object.freeze({ wood: 1, stone: 1 }),
 });
 
-export const EXTRACTION_SITES = Object.freeze({ WOODCUTTER: FORESTRY, QUARRY });
+export const FISHERY = Object.freeze({
+  building: 'FISHER', worker: 'FISHER', capability: 'CAN_FISH',
+  resource: 'fish', sourceKind: 'pond', available: 'AVAILABLE', exhausted: 'CAUGHT',
+  activity: 'fishing', target: 'pondId', harvestedBy: 'caughtBy',
+  outbound: 'TO_SHORE', extracting: 'FISHING', workMs: 3500, receipt: 'catch-fish:',
+  construction: 'FISHER_CONSTRUCTION', cost: Object.freeze({ wood: 2 }),
+});
+
+export const EXTRACTION_SITES = Object.freeze({ WOODCUTTER: FORESTRY, QUARRY, FISHER: FISHERY });

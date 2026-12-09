@@ -11,9 +11,9 @@ export function settleHarvestedWood(owners, { buildingId, treeId, resourceTypeId
 }
 
 export function settleExtractedResource(owners, { buildingId, sourceId, resourceTypeId }, site) {
-  const settlementId = site.receipt + sourceId;
-  if (owners.productionSettlementIds.includes(settlementId)) return owners;
   const source = owners.world.get(sourceId);
+  const settlementId = site.receipt + sourceId + (site.building === 'FISHER' ? ':' + source?.catches : '');
+  if (owners.productionSettlementIds.includes(settlementId)) return owners;
   if (source?.kind !== site.sourceKind || source.state !== site.exhausted || source.sourceBuildingId !== buildingId) {
     throw new Error(site === FORESTRY ? 'a felled tree belonging to this hut is required' : 'an exhausted outcrop belonging to this quarry is required');
   }

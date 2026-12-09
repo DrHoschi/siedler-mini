@@ -66,7 +66,7 @@ export function projectPlayerPlacementPreview({ placementState, renderResult } =
   }
 
   const validity = state.evaluation.reason;
-  if (validity !== 'VALID' && validity !== 'TARGET_CELL_OCCUPIED') {
+  if (validity !== 'VALID' && validity !== 'TARGET_CELL_OCCUPIED' && validity !== 'SHORE_REQUIRED') {
     return deepFreeze({
       kind: 'player-placement-preview-projection',
       status: 'NO_TARGET',

@@ -126,7 +126,7 @@ function buildingProjection(selected, authoritative) {
   const details = [];
   if (hut?.ready) details.push(hut.staffed ? hut.worker + ' zugewiesen' : 'Arbeitsplatz frei', `${hut.goods} vor Ort ${hut.stored}`, `An das Rathaus geliefert ${hut.delivered}`);
   const received = scene?.arrivals.get(selected.id + '/wood') ?? 0;
-  if (hq) details.push(`Holz geliefert ${received}`, `Stein geliefert ${scene.arrivals.get(selected.id + '/stone') ?? 0}`);
+  if (hq) details.push(`Holz geliefert ${received}`, `Fisch geliefert ${scene.arrivals.get(selected.id + '/fish') ?? 0}`, `Stein geliefert ${scene.arrivals.get(selected.id + '/stone') ?? 0}`);
   if (construction) details.push(`Baufortschritt ${Math.round(Number(construction.progress ?? 0) * 100)}%`);
   if (housing) details.push(`Wohnen ${housing.occupancy}/${housing.capacity}`);
   if (workforce.length) details.push(`Arbeitskräfte ${workforce.length}`);

@@ -29,7 +29,7 @@ function sortById(entries) {
   return [...(entries ?? [])].sort((a, b) => String(a?.id ?? '').localeCompare(String(b?.id ?? '')));
 }
 
-const ROLE_SPRITES = Object.freeze({ CARRIER: 'carrier', BUILDER: 'builder', LUMBERJACK: 'lumberjack', QUARRY_WORKER: 'miner' });
+const ROLE_SPRITES = Object.freeze({ CARRIER: 'carrier', BUILDER: 'builder', LUMBERJACK: 'lumberjack', QUARRY_WORKER: 'miner', FISHER: 'fisher' });
 
 const DEFAULT_PALETTE = Object.freeze({
   worldGround: '#334a35',
@@ -98,6 +98,13 @@ export function buildWorldRenderCommands(projection, {
   }
 
   for (const tree of woodcutting?.trees ?? []) {
+    if (tree.kind === 'pond') {
+      const center = point(tree.position, scale, originOffset);
+      commands.push({ type: 'fillRect', role: 'pond', sourceId: tree.id,
+        x: center.x - scale * 0.47, y: center.y - scale * 0.47, width: scale * 0.94, height: scale * 0.94,
+        fillStyle: '#388da5', sprite: 'pond' });
+      continue;
+    }
     const rock = tree.kind === 'outcrop';
     const standing = tree.state === 'STANDING' || tree.state === 'AVAILABLE';
     commands.push({
@@ -110,7 +117,7 @@ export function buildWorldRenderCommands(projection, {
   for (const building of sortById(projection.buildings)) {
     const buildingPoint = point(building.position, scale, originOffset);
     const hut = woodcutting?.huts.get(building.id);
-    const sprite = woodcutting && (building.definitionId === 'HQ' ? 'hq' : hut?.ready ? (hut.quarry ? 'quarry' : 'hut') : null);
+    const sprite = woodcutting && (building.definitionId === 'HQ' ? 'hq' : hut?.ready ? (hut.fishery ? 'fishhut' : hut.quarry ? 'quarry' : 'hut') : null);
     const size = woodcutting ? scale * 0.92 : bSize;
     commands.push({
       type: 'fillRect',
@@ -127,7 +134,7 @@ export function buildWorldRenderCommands(projection, {
     });
     if (hut?.ready && hut.stored > 0) {
       commands.push({
-        type: 'fillCircle', role: 'stockpile', sprite: hut.quarry ? 'stone' : 'logs', sourceId: building.id,
+        type: 'fillCircle', role: 'stockpile', sprite: hut.fishery ? 'fish' : hut.quarry ? 'stone' : 'logs', sourceId: building.id,
         x: buildingPoint.x + size * 0.34, y: buildingPoint.y + size * 0.31,
         radius: scale * 0.19, fillStyle: '#bb8d53',
       });
@@ -191,7 +198,7 @@ export function executeWorldRenderCommands(ctx, commands, { width, height } = {}
         break;
       case 'fillCircle':
         if (command.sprite && drawSettlementSprite(context, command.sprite, command.x, command.y, command.radius * 2)) {
-          if (command.carrying) drawSettlementSprite(context, command.carrying === 'stone' ? 'stone' : 'logs', command.x + command.radius / 2, command.y + command.radius / 3, command.radius);
+          if (command.carrying) drawSettlementSprite(context, command.carrying === 'wood' ? 'logs' : command.carrying, command.x + command.radius / 2, command.y + command.radius / 3, command.radius);
           break;
         }
         if (command.fillStyle) context.fillStyle = command.fillStyle;

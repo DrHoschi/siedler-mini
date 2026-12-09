@@ -13,7 +13,7 @@ assert.equal(window.CleanRuntime.im21fNewGameLifecycle.startFresh().status,'STAR
 window.CleanRuntime.runtime.pause();
 window.CleanRuntime.renderCurrentWorld();
 assert.equal(output.dataset.population,'6');assert.equal(output.dataset.gold,'100');
-assert.deepEqual(Object.values(hud).map(x=>x.textContent),['20','20','100','6']);
+assert.deepEqual(Object.values(hud).map(x=>x.textContent),['20','20','0','100','6']);
 await window.CleanRuntime.saveToBrowserStorage();
 await import('../main.js?im38-reload-smoke=1');
 await new Promise(resolve=>setTimeout(resolve,100));
@@ -21,7 +21,7 @@ assert.equal(window.CleanRuntime.domains.units.ids().length,0);
 assert.equal(window.CleanRuntime.continueFromBrowserStorage().status,'CONTINUED');
 window.CleanRuntime.runtime.pause();
 assert.equal(output.dataset.population,'6');assert.equal(output.dataset.gold,'100');
-assert.deepEqual(Object.values(hud).map(x=>x.textContent),['20','20','100','6']);
+assert.deepEqual(Object.values(hud).map(x=>x.textContent),['20','20','0','100','6']);
 assert.deepEqual(errors,[]);
 console.info=info;
 console.log('IM-38 main entry/New Game/HUD/Save/reload/Continue DOM-stub smoke PASS');

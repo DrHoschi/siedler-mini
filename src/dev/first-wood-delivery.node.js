@@ -63,7 +63,7 @@ try {
   await reload(3);
   assert.equal(woodStock(hqId), 19);
   assert.deepEqual(game.domains.units.ids(), founders);
-  assert.deepEqual(Object.values(hud).map(item => item.textContent), ['19', '20', '100', '6']);
+  assert.deepEqual(Object.values(hud).map(item => item.textContent), ['19', '20', '0', '100', '6']);
   // Continue the established wood settlement through the older slot, then keep
   // the new quarry save separate while both industries share the same carrier.
   game.runtime.pause();
@@ -112,7 +112,32 @@ try {
   assert.deepEqual(game.domains.units.ids(), founders);
   assert.equal(stones(hqId), 20);
   assert.equal(storage.getItem(oldKey), previous);
-  console.log('Wood and stone production passed, including shared carrier, local stocks and six reloads.');
+  const placeFishery = (x, y) => createPlayerPlacementConfirmCancelInteraction({ runtime: game, placementController: {
+    getState: () => ({ status: 'ACTIVE', definitionId: 'FISHER', targetCellId: game.map.cellIdAt(x, y) }),
+    deactivate() {},
+  } }).confirm();
+  assert.notEqual(placeFishery(3, 3).status, 'COMMITTED');
+  assert.notEqual(placeFishery(4, 0).status, 'COMMITTED');
+  const fishery = placeFishery(4, 1).commitResult.buildingId;
+  const fish = owners().resourceState.definitionIds().find(id => owners().resourceState.getDefinition(id).technicalName === 'fish');
+  const fishStock = id => owners().buildingStocks.find(row => row.buildingId === id && row.resourceTypeId === fish)?.quantity ?? 0;
+  const fisher = () => game.domains.units.get(owners().workforceProfiles.find(p => p.specialization === 'FISHER').personId);
+  advanceUntil(() => fisher().fishing?.phase === 'FISHING', 'fisher casting at the shore');
+  advanceUntil(() => fisher().fishing?.phase === 'RETURNING', 'fisher returning with catch');
+  assert.equal(fishStock(fishery), 0);
+  await reload(7);
+  advanceUntil(() => fishStock(fishery) === 1, 'first fish at hut');
+  assert.equal(fishStock(hqId), 0);
+  advanceUntil(() => owners().transportExecutions.some(row => row.state === 'TO_DROPOFF'
+    && game.domains.jobs.get(row.jobId).definitionId === fish), 'fish in transit');
+  assert.equal(hud['#hud-fish'].textContent, '0');
+  await reload(8);
+  advanceUntil(() => fishStock(hqId) === 1, 'first fish arrival');
+  assert.equal(hud['#hud-fish'].textContent, '1');
+  await reload(9);
+  assert.equal(fishStock(hqId), 1);
+  advanceUntil(() => fishStock(hqId) === 2, 'second catch delivered');
+  console.log('Wood, stone and fish deliveries passed, including nine reloads.');
 } finally {
   game.runtime.pause();
 }

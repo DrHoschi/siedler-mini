@@ -7,6 +7,7 @@ function deepFreeze(value) {
 const RESULT_REASON = Object.freeze({
   VALID: 'VALID',
   TARGET_CELL_NOT_FOUND: 'TARGET_CELL_NOT_FOUND',
+  SHORE_REQUIRED: 'SHORE_REQUIRED',
   TARGET_CELL_OCCUPIED: 'TARGET_CELL_OCCUPIED',
 });
 
@@ -118,7 +119,7 @@ export class AuthoritativeConstructionPlacementContract {
     });
 
     const occupiedSource = Object.values(this.#world?.snapshot().entities ?? {}).find(record => {
-      if (!(record.kind === 'tree' && record.state === 'STANDING') && !(record.kind === 'outcrop' && record.state === 'AVAILABLE')) return false;
+      if (record.kind !== 'pond' && !(record.kind === 'tree' && record.state === 'STANDING') && !(record.kind === 'outcrop' && record.state === 'AVAILABLE')) return false;
       const grid = worldToGrid(mapSnapshot.map, record.position);
       return grid.x === cell.grid.x && grid.y === cell.grid.y;
     });
@@ -133,6 +134,16 @@ export class AuthoritativeConstructionPlacementContract {
           ? Object.freeze({ kind: 'building', id: occupiedByBuildingId })
           : Object.freeze({ kind: occupiedSource.kind, id: occupiedSource.id }),
       });
+    }
+
+    if (candidate.definitionId === 'FISHER') {
+      const nearWater = Object.values(this.#world?.snapshot().entities ?? {}).some(record => {
+        if (record.kind !== 'pond') return false;
+        const pond = worldToGrid(mapSnapshot.map, record.position);
+        return Math.abs(pond.x - cell.grid.x) + Math.abs(pond.y - cell.grid.y) === 1;
+      });
+      if (!nearWater) return deepFreeze({ kind: 'authoritative-construction-placement-evaluation',
+        valid: false, reason: RESULT_REASON.SHORE_REQUIRED, candidate, cell, occupiedBy: null });
     }
 
     return deepFreeze({

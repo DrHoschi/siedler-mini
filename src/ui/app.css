@@ -236,6 +236,7 @@ button{touch-action:manipulation}
 @media(max-width:760px){
   .runtime-hud .hud-chip::before{content:"";width:14px;height:14px;flex-shrink:0;background-size:contain;background-repeat:no-repeat;background-position:center}
   .hud-chip[data-hud-resource="wood"]::before{background-image:url('../../assets/icons/resources/wood.png')}
+  .hud-chip[data-hud-resource="fish"]::before{background-image:url('../../assets/icons/resources/fish.png')}
   .hud-chip[data-hud-resource="stone"]::before{background-image:url('../../assets/icons/resources/stone.png')}
   .hud-chip[data-hud-resource="gold"]::before{background-image:url('../../assets/icons/resources/gold.png')}
   .hud-chip[data-hud-resource="population"]::before{background-image:url('../../assets/icons/resources/population.png')}

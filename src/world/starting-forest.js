@@ -30,3 +30,18 @@ export function seedStartingOutcrops(world, map, domains) {
   }
   world.update(map.mapId, draft => { draft.metadata.startingOutcrops = 1; });
 }
+
+// Use free edge cells so existing settlements can acquire a shore on Continue.
+export function seedFishingWater(world, map, domains) {
+  if (map.map().metadata?.fishingWater) return;
+  const occupied = new Set([...Object.values(domains.buildings.snapshot().items),
+    ...Object.values(world.snapshot().entities).filter(entity => ['tree', 'outcrop'].includes(entity.kind))]
+    .filter(entity => entity.position)
+    .map(entity => Math.floor(entity.position.x) + ',' + Math.floor(entity.position.y)));
+  for (const [x, y] of [[4, 0], [0, 0], [7, 5], [5, 5], [7, 0], [0, 5]]) {
+    if (map.contains(x, y) && !occupied.has(x + ',' + y)) {
+      world.create('pond', { position: { x: x + 0.5, y: y + 0.5 }, state: 'AVAILABLE', catches: 0 });
+    }
+  }
+  world.update(map.mapId, draft => { draft.metadata.fishingWater = 1; });
+}
