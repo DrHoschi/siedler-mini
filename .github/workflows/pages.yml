@@ -29,18 +29,30 @@ jobs:
         with:
           ref: 3ca2215c5ba3b97fb76ba144b57f65f57139f015
           path: wood
+      - name: Checkout the stone delivery game
+        uses: actions/checkout@v4
+        with:
+          ref: 2796b33113eabca4927e6fecef2897053865b006
+          path: stone
       - name: Checkout unchanged legacy reference
         uses: actions/checkout@v4
         with:
           ref: ab985c7794a889377be0894ace4e339e9849f978
           path: legacy
-      - name: Assemble the three game versions
+      - name: Assemble the game versions
         run: |
           set -euo pipefail
-          mkdir -p site/test site/holz
+          mkdir -p site/test site/holz site/spiel/assets/icons
           rsync -a --exclude='.git' --exclude='.github' legacy/ site/
           rsync -a --exclude='.git' --exclude='.github' development/ site/test/
           rsync -a --exclude='.git' --exclude='.github' wood/ site/holz/
+          cp stone/index.html site/spiel/
+          cp -a stone/src site/spiel/
+          cp stone/assets/extraction-scene.webp site/spiel/assets/
+          cp -a stone/assets/icons/resources site/spiel/assets/icons/
+          printf '{"line":"first-stone-delivery","sha":"%s"}\n' "$(git -C stone rev-parse HEAD)" > site/spiel/build-info.json
+          grep -q 'Erste Steinlieferung' site/spiel/index.html
+          test -s site/spiel/src/domain/extraction-sites.js
           touch site/.nojekyll
           printf '{"line":"legacy","sha":"ab985c7794a889377be0894ace4e339e9849f978"}\n' > site/build-info.json
           printf '{"line":"development","sha":"%s"}\n' "$(git -C development rev-parse HEAD)" > site/test/build-info.json
@@ -60,6 +72,6 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
-      - name: Deploy all three game versions
+      - name: Deploy the game versions
         id: deployment
         uses: actions/deploy-pages@v4

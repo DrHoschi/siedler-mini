@@ -1,3 +1,9 @@
+## Playable stone delivery · 2026-12-09
+
+[Play the current game](https://drhoschi.github.io/siedler-mini/spiel/). Branch: `feature/first-stone-delivery`, deployed game commit `2796b33113eabca4927e6fecef2897053865b006`. The quarry delivers real stone through the existing HQ logistics. The wood preview at `/holz/` remains available for earlier saves and device checks.
+
+---
+
 ## Playable first wood delivery · 2026-12-09
 
 The new playable milestone is on `feature/first-wood-delivery` at `3ca2215c5ba3b97fb76ba144b57f65f57139f015`. Use [the wood delivery preview](https://drhoschi.github.io/siedler-mini/holz/) for construction, staffing, tree harvesting and the first carrier delivery. Its roadmap and tests are on that feature branch. The current workflow pins `/test/` to the IM-38 acceptance build `5f030b9d` and the root to legacy `ab985c77`. IM-38 device acceptance and formal freeze are still open.
