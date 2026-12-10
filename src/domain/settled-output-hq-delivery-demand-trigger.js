@@ -35,7 +35,9 @@ function stockKey(value) {
   return `${value.buildingId}|${value.resourceTypeId}`;
 }
 function demandForResource(demands, resourceId) {
-  return demands.ids().map(id => demands.get(id)).find(demand =>
+  const records = demands.rawSnapshot?.().items;
+  const ids = records ? demands.ids().filter(id => records[id]?.metadata?.resourceId === resourceId) : demands.ids();
+  return ids.map(id => demands.get(id)).find(demand =>
     demand?.metadata?.source === SOURCE
     && demand.metadata.resourceId === resourceId
     && ['OPEN', 'PARTIAL', 'RESERVED', 'FULFILLED'].includes(demand.status)) ?? null;

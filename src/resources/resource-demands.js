@@ -44,6 +44,8 @@ function requireRestoreState(state) {
 export class ResourceDemands {
   #resourceState;
   #claims;
+  #claimSnapshot;
+  #totalsByDemand = new Map();
   #store;
   #ids;
 
@@ -112,15 +114,22 @@ export class ResourceDemands {
 
   progress(demandId) {
     const demand = this.#requireDemandRecord(demandId);
-    const claims = this.#claims.ids()
-      .map(id => this.#claims.get(id))
-      .filter(claim => claim.demandId === demandId);
-    const reservedAmount = claims
-      .filter(claim => claim.state === 'ACTIVE')
-      .reduce((sum, claim) => sum + claim.amount, 0);
-    const fulfilledAmount = claims
-      .filter(claim => claim.state === 'CONSUMED')
-      .reduce((sum, claim) => sum + claim.amount, 0);
+    const snapshot = this.#claims.snapshot?.();
+    if (!snapshot || this.#claimSnapshot !== snapshot) {
+      this.#totalsByDemand.clear();
+      const claims = snapshot ? Object.values(snapshot.items) : this.#claims.ids().map(id => this.#claims.get(id));
+      for (const claim of claims) {
+        let totals = this.#totalsByDemand.get(claim.demandId);
+        if (!totals) {
+          totals = { reservedAmount: 0, fulfilledAmount: 0 };
+          this.#totalsByDemand.set(claim.demandId, totals);
+        }
+        if (claim.state === 'ACTIVE') totals.reservedAmount += claim.amount;
+        if (claim.state === 'CONSUMED') totals.fulfilledAmount += claim.amount;
+      }
+      this.#claimSnapshot = snapshot;
+    }
+    const { reservedAmount = 0, fulfilledAmount = 0 } = this.#totalsByDemand.get(demandId) ?? {};
     const remainingAmount = Math.max(0, demand.targetAmount - reservedAmount - fulfilledAmount);
     return deepFreeze({
       reservedAmount,

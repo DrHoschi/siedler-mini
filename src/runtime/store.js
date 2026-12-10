@@ -4,35 +4,53 @@ function clone(value) {
 
 function deepFreeze(value) {
   if (value == null || typeof value !== 'object' || Object.isFrozen(value)) return value;
+  Object.freeze(value);
   for (const child of Object.values(value)) deepFreeze(child);
-  return Object.freeze(value);
+  return value;
+}
+
+// Frozen records and arrays can be shared by every reader of one revision.
+// Objects with mutable internal slots (such as Date and Map) still need a copy.
+function plainData(value, visited = new WeakSet()) {
+  if (value === null || typeof value !== 'object') return true;
+  if (visited.has(value)) return true;
+  visited.add(value);
+  return (Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype)
+    && Object.values(value).every(child => plainData(child, visited));
 }
 
 export class Store {
   #name;
   #state;
+  #shareable;
 
   constructor(name, initialState = {}) {
     if (!name) throw new TypeError('store name required');
     this.#name = name;
-    this.#state = clone(initialState);
+    this.#commit(initialState);
   }
 
   get name() { return this.#name; }
 
   snapshot() {
-    return deepFreeze(clone(this.#state));
+    return this.#shareable ? this.#state : deepFreeze(clone(this.#state));
   }
 
   replace(nextState) {
-    this.#state = clone(nextState ?? {});
+    this.#commit(nextState ?? {});
+  }
+
+  #commit(value) {
+    const state = clone(value);
+    this.#shareable = plainData(state);
+    this.#state = this.#shareable ? deepFreeze(state) : state;
   }
 
   update(mutator) {
     if (typeof mutator !== 'function') throw new TypeError('mutator must be function');
     const draft = clone(this.#state);
     mutator(draft);
-    this.#state = draft;
+    this.replace(draft);
     return this.snapshot();
   }
 }

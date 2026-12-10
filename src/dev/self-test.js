@@ -24,6 +24,12 @@ export function runFoundationSelfTest(config) {
     return snap.nested.value === 1 && Object.isFrozen(snap) && Object.isFrozen(snap.nested);
   });
 
+  check('mutable-snapshot-values-remain-detached', () => {
+    const store = new Store('dates', { when: new Date(0) });
+    store.snapshot().when.setTime(1);
+    return store.snapshot().when.getTime() === 0;
+  });
+
   check('scheduler-phase-order-and-unique-id', () => {
     const scheduler = new Scheduler({ phases: config.simulation.phases, stepMs: config.simulation.fixedStepMs });
     const order = [];
