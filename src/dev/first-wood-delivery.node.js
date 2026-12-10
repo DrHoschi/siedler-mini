@@ -196,6 +196,24 @@ try {
     runtimeComposition: game.getActiveRuntimeComposition(),
   });
   assert.equal(panel.selected.metric, '6 von 8 Wohnplätzen belegt');
+  const visitor = game.domains.buildings.get(house).incomingResident;
+  assert.ok(visitor);
+  advanceUntil(() => owners().populationProjection.count === 7, 'first resident arrives');
+  const newcomer = game.domains.units.ids().find(id => !founders.includes(id));
+  const metric = (id, definitionId) => projectPlayerSelectionContextPanel({
+    selectionContext: { selected: { kind: 'building', id, definitionId } }, runtimeComposition: game.getActiveRuntimeComposition(),
+  }).selected.metric;
+  assert.equal(metric(house, 'HOUSE_SMALL'), 'Wohnen 1/2');
+  assert.equal(metric(hqId, 'HQ'), '7 von 8 Wohnplätzen belegt');
+  const second = placeHouse(2, 4);
+  advanceUntil(() => capacity() === 10, 'second small house completed');
+  await reload(15);
+  for (let step = 0; step < 100; step++) game.runtime.scheduler.step(100);
+  assert.equal(metric(hqId, 'HQ'), '7 von 10 Wohnplätzen belegt');
+  assert.equal(metric(house, 'HOUSE_SMALL'), 'Wohnen 1/2');
+  assert.equal(metric(second, 'HOUSE_SMALL'), 'Wohnen 0/2');
+  assert.deepEqual(game.domains.units.ids(), [...founders, newcomer]);
+  console.log('First resident arrival, two houses and reload passed.');
   console.log('Small house construction, occupancy and reload passed.');
   console.log('Wood, stone, fish and meat deliveries passed, including twelve reloads.');
 } finally {

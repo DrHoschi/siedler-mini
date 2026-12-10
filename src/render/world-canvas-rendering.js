@@ -147,6 +147,11 @@ export function buildWorldRenderCommands(projection, {
     }
   }
 
+  if (woodcutting?.incoming) {
+    const visitor = point(woodcutting.incoming.position, scale, originOffset);
+    commands.push({ type: 'fillCircle', role: 'incoming-resident', sprite: 'settler', x: visitor.x, y: visitor.y,
+      radius: 0.24 * scale, fillStyle: colors.person });
+  }
   for (const person of sortById(projection.persons)) {
     const personPoint = point(person.position, scale, originOffset);
     const actor = woodcutting?.persons.get(person.id);

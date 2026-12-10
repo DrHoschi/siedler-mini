@@ -116,7 +116,9 @@ export function projectWoodcuttingView(owners) {
   const population = owners.populationProjection;
   const capacity = population.sources.housingStates.reduce((total, row) => total + row.capacity, 0);
   const housingLabel = `${population.occupiedHousingSlots} von ${capacity} Wohnplätzen belegt`;
-  return { trees, persons, huts, houses, housingLabel, delivered, arrivals: transport.arrivals };
+  const incoming = buildings.find(building => building.incomingResident)?.incomingResident;
+  const movedIn = units.some(unit => unit.residentOrigin === 'FIRST_ARRIVAL');
+  return { trees, persons, huts, houses, incoming, movedIn, housingLabel, delivered, arrivals: transport.arrivals };
 }
 
 export function renderWoodcuttingProgress(view, root = document) {
@@ -126,7 +128,7 @@ export function renderWoodcuttingProgress(view, root = document) {
   if (!view) return;
   const hut = Array.from(view.huts.values()).filter(site => site.hunting).at(-1);
   const house = Array.from(view.houses.values()).at(-1);
-  const headline = house ? (house.ready ? 'Kleines Wohnhaus fertig' : 'Kleines Wohnhaus im Bau') : view.delivered ? `${view.delivered} Fleisch im Rathaus angekommen` : hut ? 'Erste Fleischlieferung' : 'Kleines Wohnhaus bauen';
+  const headline = house ? (house.ready ? (view.incoming ? 'Ein Siedler zieht zu' : view.movedIn ? 'Der siebte Siedler ist eingezogen' : 'Kleines Wohnhaus fertig') : 'Kleines Wohnhaus im Bau') : view.delivered ? `${view.delivered} Fleisch im Rathaus angekommen` : hut ? 'Erste Fleischlieferung' : 'Kleines Wohnhaus bauen';
   const detail = house ? (house.ready ? view.housingLabel : house.progress > 0
     ? `Bauarbeiter baut · ${Math.round(house.progress * 100)} %` : 'Baustelle benötigt 3 Holz und 1 Stein') : hut?.action ?? 'Unter „Bauen“ das kleine Wohnhaus wählen.';
   const title = output.querySelector('strong'), action = output.querySelector('span');
