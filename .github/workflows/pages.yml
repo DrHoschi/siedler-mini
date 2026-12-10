@@ -32,7 +32,7 @@ jobs:
       - name: Checkout the playable settlement
         uses: actions/checkout@v4
         with:
-          ref: 52207e3e7dd6adb6311782c087abf51de03faa09
+          ref: af72209c4b38266cfa3b4f0dc065844dc8798269
           path: hunting
       - name: Checkout unchanged legacy reference
         uses: actions/checkout@v4
@@ -48,11 +48,11 @@ jobs:
           rsync -a --exclude='.git' --exclude='.github' wood/ site/holz/
           cp hunting/index.html site/spiel/
           cp -a hunting/src site/spiel/
-          cp hunting/assets/icons/buildings/b.house_small.png site/spiel/assets/icons/buildings/
+          cp hunting/assets/icons/buildings/b.house_small.png hunting/assets/icons/buildings/b.house_middle.png site/spiel/assets/icons/buildings/
           cp hunting/assets/hunting-scene.webp site/spiel/assets/
           cp -a hunting/assets/icons/resources site/spiel/assets/icons/
-          printf '{"line":"second-carrier","sha":"%s"}\n' "$(git -C hunting rev-parse HEAD)" > site/spiel/build-info.json
-          grep -q 'Zweiter Träger' site/spiel/index.html
+          printf '{"line":"medium-house","sha":"%s"}\n' "$(git -C hunting rev-parse HEAD)" > site/spiel/build-info.json
+          grep -q 'Mittleres Wohnhaus' site/spiel/index.html
           test -s site/spiel/src/domain/extraction-sites.js
           touch site/.nojekyll
           printf '{"line":"legacy","sha":"ab985c7794a889377be0894ace4e339e9849f978"}\n' > site/build-info.json
