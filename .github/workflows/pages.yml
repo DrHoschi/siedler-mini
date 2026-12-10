@@ -32,7 +32,7 @@ jobs:
       - name: Checkout the hunting game
         uses: actions/checkout@v4
         with:
-          ref: 3415445b411778600aa06a4beb7fd4899321ebc9
+          ref: 16dea45c6aca6e3f623b787d388da51669136981
           path: hunting
       - name: Checkout unchanged legacy reference
         uses: actions/checkout@v4
