@@ -42,7 +42,13 @@ export function createPlayerWorkAreaIntegration({
 
   function selectedBuildingId() {
     const selected = selectionController.getContext()?.selected;
-    return selected?.kind === 'building' ? selected.id : null;
+    if (selected?.kind === 'building') return selected.id;
+    if (selected?.kind !== 'person') return null;
+    const owners = runtime.getActiveRuntimeComposition()?.authoritative;
+    const assignment = owners?.workforceAssignments?.find(row =>
+      row.personId === selected.id && row.availability === 'ASSIGNED');
+    if (!assignment?.assignmentId) return null;
+    return owners.workforceBindings.find(row => row.assignmentId === assignment.assignmentId)?.buildingId ?? null;
   }
 
   function projectionFor(id) {
