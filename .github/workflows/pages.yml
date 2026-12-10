@@ -32,7 +32,7 @@ jobs:
       - name: Checkout the playable settlement
         uses: actions/checkout@v4
         with:
-          ref: ee29fe41af05fc5d0b942730d6ae20e97af1c34f
+          ref: 02cb1dc68d16494145420b69fea6296b73db67c1
           path: hunting
       - name: Checkout unchanged legacy reference
         uses: actions/checkout@v4
@@ -51,8 +51,8 @@ jobs:
           cp hunting/assets/icons/buildings/b.house_small.png site/spiel/assets/icons/buildings/
           cp hunting/assets/hunting-scene.webp site/spiel/assets/
           cp -a hunting/assets/icons/resources site/spiel/assets/icons/
-          printf '{"line":"small-house","sha":"%s"}\n' "$(git -C hunting rev-parse HEAD)" > site/spiel/build-info.json
-          grep -q 'Kleines Wohnhaus' site/spiel/index.html
+          printf '{"line":"first-arrival","sha":"%s"}\n' "$(git -C hunting rev-parse HEAD)" > site/spiel/build-info.json
+          grep -q 'Erster Zuzug' site/spiel/index.html
           test -s site/spiel/src/domain/extraction-sites.js
           touch site/.nojekyll
           printf '{"line":"legacy","sha":"ab985c7794a889377be0894ace4e339e9849f978"}\n' > site/build-info.json
