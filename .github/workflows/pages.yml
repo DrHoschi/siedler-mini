@@ -29,10 +29,10 @@ jobs:
         with:
           ref: 3ca2215c5ba3b97fb76ba144b57f65f57139f015
           path: wood
-      - name: Checkout the hunting game
+      - name: Checkout the playable settlement
         uses: actions/checkout@v4
         with:
-          ref: 16dea45c6aca6e3f623b787d388da51669136981
+          ref: ee29fe41af05fc5d0b942730d6ae20e97af1c34f
           path: hunting
       - name: Checkout unchanged legacy reference
         uses: actions/checkout@v4
@@ -42,16 +42,17 @@ jobs:
       - name: Assemble the game versions
         run: |
           set -euo pipefail
-          mkdir -p site/test site/holz site/spiel/assets/icons
+          mkdir -p site/test site/holz site/spiel/assets/icons/buildings
           rsync -a --exclude='.git' --exclude='.github' legacy/ site/
           rsync -a --exclude='.git' --exclude='.github' development/ site/test/
           rsync -a --exclude='.git' --exclude='.github' wood/ site/holz/
           cp hunting/index.html site/spiel/
           cp -a hunting/src site/spiel/
+          cp hunting/assets/icons/buildings/b.house_small.png site/spiel/assets/icons/buildings/
           cp hunting/assets/hunting-scene.webp site/spiel/assets/
           cp -a hunting/assets/icons/resources site/spiel/assets/icons/
-          printf '{"line":"first-meat-delivery","sha":"%s"}\n' "$(git -C hunting rev-parse HEAD)" > site/spiel/build-info.json
-          grep -q 'Erste Fleischlieferung' site/spiel/index.html
+          printf '{"line":"small-house","sha":"%s"}\n' "$(git -C hunting rev-parse HEAD)" > site/spiel/build-info.json
+          grep -q 'Kleines Wohnhaus' site/spiel/index.html
           test -s site/spiel/src/domain/extraction-sites.js
           touch site/.nojekyll
           printf '{"line":"legacy","sha":"ab985c7794a889377be0894ace4e339e9849f978"}\n' > site/build-info.json
