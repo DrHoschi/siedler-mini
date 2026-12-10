@@ -123,7 +123,7 @@ export function buildWorldRenderCommands(projection, {
     const buildingPoint = point(building.position, scale, originOffset);
     const hut = woodcutting?.huts.get(building.id);
     const house = woodcutting?.houses?.get(building.id);
-    const sprite = woodcutting && (building.definitionId === 'HQ' ? 'hq' : house?.ready ? 'smallHouse' : hut?.ready ? (hut.hunting ? 'hunterhut' : hut.fishery ? 'fishhut' : hut.quarry ? 'quarry' : 'hut') : null);
+    const sprite = woodcutting && (building.definitionId === 'HQ' ? 'hq' : house?.ready ? house.sprite : hut?.ready ? (hut.hunting ? 'hunterhut' : hut.fishery ? 'fishhut' : hut.quarry ? 'quarry' : 'hut') : null);
     const size = woodcutting ? scale * 0.92 : bSize;
     commands.push({
       type: 'fillRect',

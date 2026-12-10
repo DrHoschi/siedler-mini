@@ -1,3 +1,4 @@
+import { RESIDENTIAL_SITES } from '../domain/residential-sites.js';
 import { EXTRACTION_SITES } from '../domain/extraction-sites.js';
 import { BuildingConstructionProgressTransitionContract as Progress } from '../domain/building-construction-progress-transition-contract.js';
 import { ConstructionCompletionIntegration } from '../domain/construction-completion-integration.js';
@@ -23,12 +24,12 @@ import { projectAuthoritativePopulation } from '../ui/authoritative-population-p
 
 const CONSTRUCTION_SITES = {
   ...EXTRACTION_SITES,
-  HOUSE_SMALL: { cost: { wood: 3, stone: 1 }, construction: 'HOUSE_SMALL_CONSTRUCTION' },
+  ...RESIDENTIAL_SITES,
 };
 
-function openSmallHouse(owners, building, constructionCompletion) {
+function openHouse(owners, building, constructionCompletion, capacity) {
   const housingCapability = Housing.defineHousing({
-    buildingIdentity: building.identity, capacity: 2, populationPolicy: 'NO_AUTO_POPULATION',
+    buildingIdentity: building.identity, capacity, populationPolicy: 'NO_AUTO_POPULATION',
   });
   const operationalAdmission = OperationalBuildingAdmissionContract.evaluate({ constructionCompletion, lifecycle: building.lifecycle });
   const residentialAdmission = ResidentialBuildingAdmissionContract.evaluate({
@@ -181,7 +182,7 @@ function advanceSite(owners, building, builders, dtMs) {
   };
   if (next.state === 'COMPLETED') {
     const completion = ConstructionCompletionIntegration.complete({ previousProgress: progress, transitions: [next], progress: next });
-    if (building.identity.definitionId === 'HOUSE_SMALL') Object.assign(changes, openSmallHouse(owners, building, completion));
+    if (site.capacity) Object.assign(changes, openHouse(owners, building, completion, site.capacity));
     changes.buildingStocks = Object.freeze(owners.buildingStocks.map(stock =>
       materials.has(stock) ? BuildingStockMutationContract.remove(stock, materials.get(stock)) : stock));
     Object.assign(changes, releaseBuilder(owners, worker));

@@ -27,6 +27,7 @@ function definitionLabel(definitionId) {
   const labels = Object.freeze({
     HQ: 'Hauptquartier',
     HOUSE_SMALL: 'Kleines Wohnhaus',
+    HOUSE_MIDDLE: 'Mittleres Wohnhaus',
     WOODCUTTER: 'Holzfäller',
     STOREHOUSE: 'Lagerhaus',
   });

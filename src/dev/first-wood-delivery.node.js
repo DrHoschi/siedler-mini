@@ -169,8 +169,8 @@ try {
   assert.equal(meatStock(hqId), 1);
   assert.equal(owners().world.get(deer).state, 'HARVESTED');
   assert.deepEqual(game.domains.units.ids(), founders);
-  const placeHouse = (x, y) => createPlayerPlacementConfirmCancelInteraction({ runtime: game, placementController: {
-    getState: () => ({ status: 'ACTIVE', definitionId: 'HOUSE_SMALL', targetCellId: game.map.cellIdAt(x, y) }),
+  const placeHouse = (x, y, definitionId = 'HOUSE_SMALL') => createPlayerPlacementConfirmCancelInteraction({ runtime: game, placementController: {
+    getState: () => ({ status: 'ACTIVE', definitionId, targetCellId: game.map.cellIdAt(x, y) }),
     deactivate() {},
   } }).confirm().commitResult.buildingId;
   const house = placeHouse(3, 2);
@@ -236,6 +236,32 @@ try {
   await reload(17);
   assert.deepEqual(carrierIds(), [founders[0], newcomer]);
   assert.equal(metric(house, 'HOUSE_SMALL'), 'Wohnen 1/2');
+  const medium = placeHouse(4, 4, 'HOUSE_MIDDLE');
+  const hauling = new Set();
+  const mediumState = () => owners().constructionProgress.find(row => row.buildingId === medium)?.state;
+  advanceUntil(() => {
+    for (const execution of owners().transportExecutions) {
+      if (game.domains.jobs.get(execution.jobId).targetId === medium) hauling.add(execution.unitId);
+    }
+    assert.equal(capacity(), 10);
+    return mediumState() === 'IN_PROGRESS';
+  }, 'two carriers supply the medium house');
+  assert.deepEqual([...hauling].sort(), carrierIds());
+  assert.equal(woodStock(medium), 4);
+  assert.equal(stones(medium), 2);
+  await reload(18);
+  assert.equal(metric(hqId, 'HQ'), '7 von 10 Wohnplätzen belegt');
+  advanceUntil(() => {
+    const complete = mediumState() === 'COMPLETED';
+    assert.equal(capacity(), complete ? 13 : 10);
+    return complete;
+  }, 'medium house completed');
+  assert.equal(woodStock(medium), 0);
+  assert.equal(stones(medium), 0);
+  await reload(19);
+  assert.equal(metric(hqId, 'HQ'), '7 von 13 Wohnplätzen belegt');
+  assert.equal(metric(medium, 'HOUSE_MIDDLE'), 'Wohnen 0/3');
+  console.log('Medium house, two carrier deliveries, completion and reload passed.');
   console.log('Second carrier fish delivery and reload passed.');
   console.log('First resident arrival, two houses and reload passed.');
   console.log('Small house construction, occupancy and reload passed.');

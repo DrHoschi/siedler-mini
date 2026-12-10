@@ -1,3 +1,4 @@
+import { RESIDENTIAL_SITES } from '../domain/residential-sites.js';
 import { EXTRACTION_SITES } from '../domain/extraction-sites.js';
 
 const WORKER_ACTIONS = Object.freeze({
@@ -81,9 +82,14 @@ export function projectWoodcuttingView(owners) {
   const buildings = Object.values(owners.domains.buildings.snapshot().items);
   for (const building of buildings) {
     const site = EXTRACTION_SITES[building.identity?.definitionId];
-    if (building.identity?.definitionId === 'HOUSE_SMALL') {
+    const residence = RESIDENTIAL_SITES[building.identity?.definitionId];
+    if (residence) {
       const progress = owners.constructionProgress.find(row => row.buildingId === building.id);
-      houses.set(building.id, { ready: progress?.state === 'COMPLETED', progress: progress?.progress ?? 0 });
+      const deliveredMaterial = resource => {
+        const type = types.find(type => type.technicalName === resource);
+        return owners.buildingStocks.find(stock => stock.buildingId === building.id && stock.resourceTypeId === type?.id)?.quantity ?? 0;
+      };
+      houses.set(building.id, { ...residence, materialLabel: `Holz ${deliveredMaterial('wood')}/${residence.cost.wood} · Stein ${deliveredMaterial('stone')}/${residence.cost.stone}`, ready: progress?.state === 'COMPLETED', progress: progress?.progress ?? 0 });
     }
     if (!site) continue;
     const id = building.id;
@@ -131,9 +137,10 @@ export function renderWoodcuttingProgress(view, root = document) {
   if (!view) return;
   const hut = Array.from(view.huts.values()).filter(site => site.hunting).at(-1);
   const house = Array.from(view.houses.values()).at(-1);
-  const headline = view.secondCarrier && house?.ready ? 'Zweiter Träger im Einsatz' : house ? (house.ready ? (view.incoming ? 'Ein Siedler zieht zu' : view.movedIn ? 'Der siebte Siedler ist eingezogen' : 'Kleines Wohnhaus fertig') : 'Kleines Wohnhaus im Bau') : view.delivered ? `${view.delivered} Fleisch im Rathaus angekommen` : hut ? 'Erste Fleischlieferung' : 'Kleines Wohnhaus bauen';
-  const detail = view.carryingFish ? 'Bringt einen Fisch ins Rathaus' : house ? (house.ready ? view.housingLabel : house.progress > 0
-    ? `Bauarbeiter baut · ${Math.round(house.progress * 100)} %` : 'Baustelle benötigt 3 Holz und 1 Stein') : hut?.action ?? 'Unter „Bauen“ das kleine Wohnhaus wählen.';
+  const medium = house?.sprite === 'mediumHouse';
+  const headline = medium ? house.name + (house.ready ? ' fertig' : ' im Bau') : view.secondCarrier && house?.ready ? 'Zweiter Träger im Einsatz' : house ? (house.ready ? (view.incoming ? 'Ein Siedler zieht zu' : view.movedIn ? 'Der siebte Siedler ist eingezogen' : 'Kleines Wohnhaus fertig') : 'Kleines Wohnhaus im Bau') : view.delivered ? `${view.delivered} Fleisch im Rathaus angekommen` : hut ? 'Erste Fleischlieferung' : 'Kleines Wohnhaus bauen';
+  const detail = medium && house.ready ? view.housingLabel : !medium && view.carryingFish ? 'Bringt einen Fisch ins Rathaus' : house ? (house.ready ? view.housingLabel : house.progress > 0
+    ? `Bauarbeiter baut · ${Math.round(house.progress * 100)} %` : house.materialLabel) : hut?.action ?? 'Unter „Bauen“ das kleine Wohnhaus wählen.';
   const title = output.querySelector('strong'), action = output.querySelector('span');
   if (title.textContent !== headline) title.textContent = headline;
   if (action.textContent !== detail) action.textContent = detail;
