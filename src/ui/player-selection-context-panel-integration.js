@@ -1,3 +1,4 @@
+import { canAppointCarrier } from '../runtime/appoint-resident-carrier.js';
 import { projectWoodcuttingView, SPECIALIST_NAMES } from './woodcutting-view.js';
 
 function deepFreeze(value) {
@@ -175,6 +176,7 @@ function personProjection(selected, authoritative) {
   return deepFreeze({
     kind: 'person',
     id: selected.id,
+    canAppointCarrier: canAppointCarrier(authoritative, selected.id),
     title: SPECIALIST_NAMES[actor?.role] ?? 'Bewohner',
     definitionId: null,
     primaryStatus,
@@ -251,6 +253,8 @@ function renderPanel(projection, panel) {
   const block = panel.querySelector('[data-context-block]');
   const details = panel.querySelector('[data-context-details]');
   const technical = panel.querySelector('[data-context-technical]');
+  const appointButton = panel.querySelector('[data-context-action="APPOINT_CARRIER"]');
+  if (appointButton) appointButton.hidden = !selected.canAppointCarrier;
   if (kind) kind.textContent = selected.kind === 'building' ? 'Gebäude' : 'Person';
   if (title) title.textContent = selected.title;
   if (subtitle) subtitle.textContent = selected.kind === 'building' ? (selected.definitionId ?? '') : 'Bewohner';
@@ -332,6 +336,11 @@ export function createPlayerSelectionContextPanelIntegration({
       : null;
     if (!action) return;
     event.stopPropagation();
+    if (action === 'APPOINT_CARRIER' && projection.selected?.canAppointCarrier) {
+      runtime.appointCarrier(projection.selected.id);
+      refresh();
+      return;
+    }
     if (action === 'CLOSE') {
       selectionController.clear();
       return;

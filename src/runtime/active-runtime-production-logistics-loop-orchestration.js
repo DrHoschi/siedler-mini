@@ -153,7 +153,11 @@ export class ActiveRuntimeProductionLogisticsLoopOrchestration {
         if (reservations.length!==1) continue;
         const candidates=a.workforceProfiles.map(profile=>({profile,state:this.#get().authoritative.workforceAssignments.find(w=>w.personId===profile.personId)})).filter(candidate=>candidate.state?.availability==='FREE'&&a.domains.units.get(candidate.profile.personId)?.carrier&&CarrierContract.isSuitableForJob(a.domains.units.get(candidate.profile.personId).carrier,job));
         if (!candidates.length) {results.push({status:'WAITING_FOR_CARRIER',jobId:job.id});continue;}
-        const dispatch=Dispatch.dispatch({reservation:reservations[0],candidates,projectionRefs:{jobId:job.id,claimId:job.claimId,demandId:job.demandId,resourceId:job.resourceId,assignmentId:ids.next('assignment')},eligibility:{preconditionsPassed:true}});
+        // Prefer the newly appointed carrier for fish pickups when both are free.
+        const fishPickup = a.domains.buildings.get(reservations[0].sourceBuildingId)?.identity?.definitionId === 'FISHER'
+          && a.resourceState.getDefinition(job.definitionId)?.technicalName === 'fish';
+        const secondCarrier = fishPickup && candidates.find(({profile}) => a.domains.units.get(profile.personId).residentOrigin === 'FIRST_ARRIVAL');
+        const dispatch=Dispatch.dispatch({reservation:reservations[0],candidates:secondCarrier ? [secondCarrier] : candidates,projectionRefs:{jobId:job.id,claimId:job.claimId,demandId:job.demandId,resourceId:job.resourceId,assignmentId:ids.next('assignment')},eligibility:{preconditionsPassed:true}});
         if (dispatch) adapter.installDispatch(dispatch);
       }
       this.#registerTransports(adapter);

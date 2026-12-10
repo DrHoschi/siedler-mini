@@ -61,6 +61,9 @@ export class PostContinueTransportExecutionAdapter {
     if (previous?.availability !== 'FREE') throw new Error('transport dispatch requires current FREE workforce');
     if (!current.workforceProfiles.find(value => value.personId === unitId)?.capabilities?.includes('CAN_SIMPLE_TRANSPORT')) throw new Error('current transport workforce capability required');
     const movement = CarrierMovementContract.define({ unitId, currentPosition: current.domains.units.get(unitId)?.position, state: 'IDLE', targetPosition: null });
+    if (!this.__carrierAssignments.getCarrier(unitId)) {
+      this.__carrierAssignments.registerAvailableCarrier(current.domains.units.get(unitId).carrier);
+    }
     const assignment = this.__carrierAssignments.assign(job, { unitId });
     if (assignment.unitId !== unitId) throw new Error('carrier/workforce dispatch mismatch');
     const binding = Object.freeze({ jobId: job.id, unitId, job, assignment: { jobId: job.id, unitId }, execution: dispatch.execution, workforceAssignmentId: dispatch.workforce.assignmentId });

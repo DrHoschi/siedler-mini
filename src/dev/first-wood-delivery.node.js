@@ -213,6 +213,30 @@ try {
   assert.equal(metric(house, 'HOUSE_SMALL'), 'Wohnen 1/2');
   assert.equal(metric(second, 'HOUSE_SMALL'), 'Wohnen 0/2');
   assert.deepEqual(game.domains.units.ids(), [...founders, newcomer]);
+  game.appointCarrier(newcomer);
+  game.appointCarrier(newcomer);
+  const carrierIds = () => game.domains.units.ids().filter(id => game.domains.units.get(id).carrier);
+  assert.deepEqual(carrierIds(), [founders[0], newcomer]);
+  const fishRun = () => owners().transportExecutions.find(row => row.unitId === newcomer
+    && game.domains.jobs.get(row.jobId).definitionId === fish);
+  advanceUntil(() => fishRun()?.state === 'TO_DROPOFF', 'second carrier picks up a fish');
+  const deliveryId = fishRun().jobId;
+  assert.equal(game.domains.jobs.get(deliveryId).sourceLocation.refId, fishery);
+  assert.equal(game.domains.jobs.get(deliveryId).amount, 1);
+  const beforeFish = fishStock(hqId);
+  await reload(16);
+  assert.equal(fishRun().jobId, deliveryId);
+  advanceUntil(() => {
+    const delivered = game.domains.jobs.get(deliveryId).status === 'RELEASED';
+    assert.equal(fishStock(hqId), beforeFish + Number(delivered));
+    return delivered;
+  }, 'second carrier arrives with exactly one fish');
+  assert.equal(hud['#hud-fish'].textContent, String(beforeFish + 1));
+  assert.equal(metric(hqId, 'HQ'), '7 von 10 Wohnplätzen belegt');
+  await reload(17);
+  assert.deepEqual(carrierIds(), [founders[0], newcomer]);
+  assert.equal(metric(house, 'HOUSE_SMALL'), 'Wohnen 1/2');
+  console.log('Second carrier fish delivery and reload passed.');
   console.log('First resident arrival, two houses and reload passed.');
   console.log('Small house construction, occupancy and reload passed.');
   console.log('Wood, stone, fish and meat deliveries passed, including twelve reloads.');
