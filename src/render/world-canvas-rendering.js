@@ -122,7 +122,8 @@ export function buildWorldRenderCommands(projection, {
   for (const building of sortById(projection.buildings)) {
     const buildingPoint = point(building.position, scale, originOffset);
     const hut = woodcutting?.huts.get(building.id);
-    const sprite = woodcutting && (building.definitionId === 'HQ' ? 'hq' : hut?.ready ? (hut.hunting ? 'hunterhut' : hut.fishery ? 'fishhut' : hut.quarry ? 'quarry' : 'hut') : null);
+    const house = woodcutting?.houses?.get(building.id);
+    const sprite = woodcutting && (building.definitionId === 'HQ' ? 'hq' : house?.ready ? 'smallHouse' : hut?.ready ? (hut.hunting ? 'hunterhut' : hut.fishery ? 'fishhut' : hut.quarry ? 'quarry' : 'hut') : null);
     const size = woodcutting ? scale * 0.92 : bSize;
     commands.push({
       type: 'fillRect',
@@ -130,7 +131,7 @@ export function buildWorldRenderCommands(projection, {
       sourceId: building.id,
       visibleState: building.visibleState ?? null,
       ...(sprite ? { sprite } : {}),
-      ...(hut && !hut.ready ? { constructionSite: true } : {}),
+      ...((hut && !hut.ready) || (house && !house.ready) ? { constructionSite: true } : {}),
       fillStyle: colors.building,
       x: buildingPoint.x - size / 2,
       y: buildingPoint.y - size / 2,

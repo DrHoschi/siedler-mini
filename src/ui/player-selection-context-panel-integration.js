@@ -25,6 +25,7 @@ function normalizeMode(value) {
 function definitionLabel(definitionId) {
   const labels = Object.freeze({
     HQ: 'Hauptquartier',
+    HOUSE_SMALL: 'Kleines Wohnhaus',
     WOODCUTTER: 'Holzfäller',
     STOREHOUSE: 'Lagerhaus',
   });
@@ -140,7 +141,7 @@ function buildingProjection(selected, authoritative) {
     primaryStatus,
     primaryStatusLabel: hut?.action ?? lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
     blockingReason: null,
-    metric: hut?.ready ? `${hut.stored} ${hut.goods} am Lager` : hq && received ? `${received} Holz geliefert` : housing ? `Wohnen ${housing.occupancy}/${housing.capacity}`
+    metric: hut?.ready ? `${hut.stored} ${hut.goods} am Lager` : hq ? scene.housingLabel : housing ? `Wohnen ${housing.occupancy}/${housing.capacity}`
       : construction ? `Bau ${Math.round(Number(construction.progress ?? 0) * 100)}%`
         : null,
     details,

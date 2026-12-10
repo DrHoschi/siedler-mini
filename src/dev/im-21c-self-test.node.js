@@ -16,8 +16,8 @@ assert.deepEqual(catalog.entries.map(entry => entry.contentId), [
   'b.hq','b.house_small','b.house_middle','b.lumberjack','b.quarry','b.fisher','b.hunter',
 ]);
 assert.equal(catalog.entries.length, 7);
-assert.deepEqual(IM21C_SUPPORTED_PLACEMENT_OPTIONS.map(entry => entry.definitionId), ['HQ', 'WOODCUTTER', 'QUARRY', 'FISHER', 'HUNTER']);
-assert.equal(catalog.entries.find(entry => entry.contentId === 'b.house_small').placementSupported, false);
+assert.deepEqual(IM21C_SUPPORTED_PLACEMENT_OPTIONS.map(entry => entry.definitionId), ['HQ', 'HOUSE_SMALL', 'WOODCUTTER', 'QUARRY', 'FISHER', 'HUNTER']);
+assert.equal(catalog.entries.find(entry => entry.contentId === 'b.house_small').placementSupported, true);
 assert.equal(catalog.entries.some(entry => entry.runtimeDefinitionId === 'STOREHOUSE'), false, 'legacy/transitional STOREHOUSE must not become V1 catalog authority');
 assert.deepEqual(IM16F_BASELINE_BUILDING_OPTIONS.map(entry => entry.definitionId), ['HQ','WOODCUTTER','STOREHOUSE'], 'frozen IM-16F baseline evidence must remain intact');
 
@@ -60,7 +60,7 @@ assert.match(selectionSource, /options: IM21C_SUPPORTED_PLACEMENT_OPTIONS/);
 assert.match(integrationSource, /selectionController\.clear\(\)/);
 assert.match(integrationSource, /placementController\.subscribe/);
 assert.match(integrationSource, /inactiveDestination === 'catalog'/);
-assert.match(main, /(?:IM-21(?:C|D)|IM-38|Erste Fleischlieferung) · TESTBUILD 1/, 'IM-21C contract may run under the current successor build identity');
+assert.match(main, /(?:IM-21(?:C|D)|IM-38|Kleines Wohnhaus) · TESTBUILD 1/, 'IM-21C contract may run under the current successor build identity');
 assert.doesNotMatch(main, /buildWorkspace\.hidden/);
 assert.match(config, /(?:IM-21(?:C-BUILD-CATALOG-PLACEMENT-PLAYER-UX|D-WORK-AREA-PLAYER-UX)-INTEGRATION|IM-38-AUTHORITATIVE-NEW-GAME-ECONOMY-BOOTSTRAP|IM-38-FIRST-MEAT-DELIVERY)-TESTBUILD-1/, 'IM-21C contract may run under the current successor runtime build identity');
 assert.match(ci, /im-21b-self-test\.node\.js/);

@@ -20,7 +20,7 @@ function entry({ contentId, label, role, runtimeDefinitionId = null }) {
 // a runtimeDefinitionId; unsupported V1 content stays visible but fail-closed.
 export const IM21C_V1_BUILDING_CATALOG = deepFreeze([
   entry({ contentId: 'b.hq', label: 'Rathaus', role: 'Start-HQ · Hauptlager', runtimeDefinitionId: 'HQ' }),
-  entry({ contentId: 'b.house_small', label: 'Kleines Wohnhaus', role: 'Wohnraum · 2 Bewohner' }),
+  entry({ contentId: 'b.house_small', label: 'Kleines Wohnhaus', role: '2 Wohnplätze · 3 Holz und 1 Stein', runtimeDefinitionId: 'HOUSE_SMALL' }),
   entry({ contentId: 'b.house_middle', label: 'Mittleres Wohnhaus', role: 'Wohnraum · 3 Bewohner' }),
   entry({ contentId: 'b.lumberjack', label: 'Holzfällerhütte', role: 'Holzproduktion', runtimeDefinitionId: 'WOODCUTTER' }),
   entry({ contentId: 'b.quarry', label: 'Steinbruch', role: 'Steinproduktion', runtimeDefinitionId: 'QUARRY' }),

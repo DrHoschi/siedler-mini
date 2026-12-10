@@ -138,7 +138,7 @@ export class PostContinueTransportExecutionAdapter {
     const candidates = matches.filter(value => value.state === 'ACTIVE');
     if (candidates.length > 1) throw new Error('ambiguous BuildingStock reservation for delivered transport');
     const demandSource = this.#state.resourceDemands.get(job.demandId)?.metadata?.source;
-    if (!candidates.length && ['IM-36_SETTLED_OUTPUT_HQ_DELIVERY', 'IM-23_PRODUCTION_INPUT', 'WOODCUTTER_CONSTRUCTION', 'QUARRY_CONSTRUCTION', 'FISHER_CONSTRUCTION', 'HUNTER_CONSTRUCTION'].includes(demandSource) && (linked.length !== 1 || linked[0].state !== 'RELEASED')) throw new Error('missing or ambiguous BuildingStock publication evidence for production logistics delivery');
+    if (!candidates.length && ['IM-36_SETTLED_OUTPUT_HQ_DELIVERY', 'IM-23_PRODUCTION_INPUT', 'WOODCUTTER_CONSTRUCTION', 'QUARRY_CONSTRUCTION', 'FISHER_CONSTRUCTION', 'HUNTER_CONSTRUCTION', 'HOUSE_SMALL_CONSTRUCTION'].includes(demandSource) && (linked.length !== 1 || linked[0].state !== 'RELEASED')) throw new Error('missing or ambiguous BuildingStock publication evidence for production logistics delivery');
     if (candidates.length) {
       if (!this.#publishSupply) return Object.freeze({ status: 'AWAITING_SUPPLY_PUBLICATION', jobId: job.id });
       const reservation = candidates[0];

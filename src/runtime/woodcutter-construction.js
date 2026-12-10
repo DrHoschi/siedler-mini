@@ -14,6 +14,40 @@ import { StableIdAllocator } from '../world/stable-id.js';
 import { withUpdatedOwners } from './update-authoritative-owners.js';
 import { findWorkerRoute } from './worker-route.js';
 
+import { OperationalBuildingAdmissionContract } from '../domain/operational-building-admission-contract.js';
+import { HousingHomeCapacityIntegrationContract as Housing } from '../domain/housing-home-capacity-integration-contract.js';
+import { ResidentialBuildingAdmissionContract } from '../domain/residential-building-admission-contract.js';
+import { ResidentialHousingCapacityOccupancyIntegration } from '../domain/residential-housing-capacity-occupancy-integration.js';
+import { ResidentHousingAssignmentIntegration } from '../domain/resident-housing-assignment-integration.js';
+import { projectAuthoritativePopulation } from '../ui/authoritative-population-projection.js';
+
+const CONSTRUCTION_SITES = {
+  ...EXTRACTION_SITES,
+  HOUSE_SMALL: { cost: { wood: 3, stone: 1 }, construction: 'HOUSE_SMALL_CONSTRUCTION' },
+};
+
+function openSmallHouse(owners, building, constructionCompletion) {
+  const housingCapability = Housing.defineHousing({
+    buildingIdentity: building.identity, capacity: 2, populationPolicy: 'NO_AUTO_POPULATION',
+  });
+  const operationalAdmission = OperationalBuildingAdmissionContract.evaluate({ constructionCompletion, lifecycle: building.lifecycle });
+  const residentialAdmission = ResidentialBuildingAdmissionContract.evaluate({
+    operationalAdmission, buildingIdentity: building.identity, housingCapability,
+  });
+  const house = ResidentialHousingCapacityOccupancyIntegration.integrate({ residentialAdmission });
+  const residentHousingAssignment = ResidentHousingAssignmentIntegration.integrate({
+    housingIntegrations: [...owners.residentHousingAssignment.housingStates, house],
+    assignments: owners.homeAssignments,
+  });
+  return {
+    housingCapabilities: Object.freeze([...owners.housingCapabilities, housingCapability]),
+    residentHousingAssignment,
+    populationProjection: projectAuthoritativePopulation({
+      assignmentIntegration: residentHousingAssignment, personIdentities: owners.populationProjection.sources.personIdentities,
+    }),
+  };
+}
+
 const BUILD_TIME_MS = 2500;
 const WALK_CELLS_PER_SECOND = 2.5;
 
@@ -107,7 +141,7 @@ function advanceSite(owners, building, builders, dtMs) {
     progress = Progress.define({ buildingId: building.id });
     owners = withUpdatedOwners(owners, { constructionProgress: Object.freeze([...owners.constructionProgress, progress]) });
   }
-  const site = EXTRACTION_SITES[building.identity.definitionId];
+  const site = CONSTRUCTION_SITES[building.identity.definitionId];
   const materials = new Map();
   let ready = true;
   for (const [name, cost] of Object.entries(site.cost)) {
@@ -146,7 +180,8 @@ function advanceSite(owners, building, builders, dtMs) {
     constructionProgress: Object.freeze(owners.constructionProgress.map(row => row.buildingId === building.id ? next : row)),
   };
   if (next.state === 'COMPLETED') {
-    ConstructionCompletionIntegration.complete({ previousProgress: progress, transitions: [next], progress: next });
+    const completion = ConstructionCompletionIntegration.complete({ previousProgress: progress, transitions: [next], progress: next });
+    if (building.identity.definitionId === 'HOUSE_SMALL') Object.assign(changes, openSmallHouse(owners, building, completion));
     changes.buildingStocks = Object.freeze(owners.buildingStocks.map(stock =>
       materials.has(stock) ? BuildingStockMutationContract.remove(stock, materials.get(stock)) : stock));
     Object.assign(changes, releaseBuilder(owners, worker));
@@ -158,7 +193,7 @@ export function advanceWoodcutterConstruction(composition, dtMs) {
   if (!(dtMs > 0) || !Number.isFinite(dtMs)) return composition;
   let owners = composition.authoritative;
   const huts = owners.domains.buildings.ids().map(id => owners.domains.buildings.get(id)).filter(building =>
-    EXTRACTION_SITES[building.identity?.definitionId] && building.lifecycle?.state === 'EXISTS');
+    CONSTRUCTION_SITES[building.identity?.definitionId] && building.lifecycle?.state === 'EXISTS');
   if (!huts.length) return composition;
   const builders = owners.workforceProfiles.filter(profile => profile.capabilities.includes('CAN_BUILD'));
   if (!builders.some(profile => owners.domains.units.get(profile.personId)?.residentOrigin === 'NEW_GAME_FOUNDER')) return composition;

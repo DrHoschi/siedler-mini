@@ -1,5 +1,6 @@
 // Exercise the real player entry with its normal scheduler and persistent owners.
 import assert from 'node:assert/strict';
+import { projectPlayerSelectionContextPanel } from '../ui/player-selection-context-panel-integration.js';
 import { hud } from './player-entry-test-dom.js';
 import { createPlayerPlacementConfirmCancelInteraction } from '../ui/player-placement-confirm-cancel-interaction.js';
 import '../main.js';
@@ -168,6 +169,34 @@ try {
   assert.equal(meatStock(hqId), 1);
   assert.equal(owners().world.get(deer).state, 'HARVESTED');
   assert.deepEqual(game.domains.units.ids(), founders);
+  const placeHouse = (x, y) => createPlayerPlacementConfirmCancelInteraction({ runtime: game, placementController: {
+    getState: () => ({ status: 'ACTIVE', definitionId: 'HOUSE_SMALL', targetCellId: game.map.cellIdAt(x, y) }),
+    deactivate() {},
+  } }).confirm().commitResult.buildingId;
+  const house = placeHouse(3, 2);
+  const state = () => owners().constructionProgress.find(row => row.buildingId === house)?.state;
+  const capacity = () => owners().residentHousingAssignment.housingStates.reduce((total, row) => total + row.capacity, 0);
+  assert.equal(capacity(), 6);
+  advanceUntil(() => state() === 'IN_PROGRESS', 'builder constructing small house');
+  assert.equal(woodStock(house), 3);
+  assert.equal(stones(house), 1);
+  assert.equal(capacity(), 6);
+  await reload(13);
+  assert.equal(capacity(), 6);
+  advanceUntil(() => state() === 'COMPLETED', 'small house completed');
+  assert.equal(capacity(), 8);
+  assert.equal(woodStock(house), 0);
+  assert.equal(stones(house), 0);
+  await reload(14);
+  assert.equal(capacity(), 8);
+  assert.equal(owners().populationProjection.occupiedHousingSlots, 6);
+  assert.deepEqual(game.domains.units.ids(), founders);
+  const panel = projectPlayerSelectionContextPanel({
+    selectionContext: { selected: { kind: 'building', id: hqId, definitionId: 'HQ' } },
+    runtimeComposition: game.getActiveRuntimeComposition(),
+  });
+  assert.equal(panel.selected.metric, '6 von 8 Wohnplätzen belegt');
+  console.log('Small house construction, occupancy and reload passed.');
   console.log('Wood, stone, fish and meat deliveries passed, including twelve reloads.');
 } finally {
   game.runtime.pause();
