@@ -42,18 +42,49 @@ jobs:
       - name: Assemble the game versions
         run: |
           set -euo pipefail
-          mkdir -p site/test site/holz site/spiel/assets/icons/buildings
+          mkdir -p site/test site/holz
           rsync -a --exclude='.git' --exclude='.github' legacy/ site/
           rsync -a --exclude='.git' --exclude='.github' development/ site/test/
           rsync -a --exclude='.git' --exclude='.github' wood/ site/holz/
-          cp hunting/index.html site/spiel/
-          cp -a hunting/src site/spiel/
-          cp hunting/assets/icons/buildings/b.house_small.png hunting/assets/icons/buildings/b.house_middle.png site/spiel/assets/icons/buildings/
-          cp hunting/assets/hunting-scene.webp site/spiel/assets/
-          cp -a hunting/assets/icons/resources site/spiel/assets/icons/
-          printf '{"line":"medium-house","sha":"%s"}\n' "$(git -C hunting rev-parse HEAD)" > site/spiel/build-info.json
-          grep -q 'Mittleres Wohnhaus' site/spiel/index.html
-          test -s site/spiel/src/domain/extraction-sites.js
+          # Relative module imports, CSS URLs and sprites share the same immutable root.
+          version=$(git -C hunting rev-parse HEAD)
+          release="site/spiel/releases/$version"
+          mkdir -p "$release/assets/icons/buildings"
+          cp -a hunting/src "$release/"
+          cp hunting/assets/icons/buildings/b.house_{small,middle}.png "$release/assets/icons/buildings/"
+          cp hunting/assets/hunting-scene.webp "$release/assets/"
+          cp -a hunting/assets/icons/resources "$release/assets/icons/"
+          # Keep the public URL on reload and preserve the release base for every relative URL.
+          sed '/<head>/a\  <base href="./"><script>document.querySelector("base").href = new URL("./", location.href).href; history.replaceState(null, "", new URL("../../", document.baseURI));</script>' hunting/index.html > "$release/index.html"
+          printf '{"line":"medium-house","sha":"%s","release":"releases/%s/"}\n' "$version" "$version" > site/spiel/build-info.json
+          cat > site/spiel/index.html <<'HTML'
+          <!doctype html>
+          <html lang="de">
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>Neue Siedler</title>
+          <style>body{background:#171b20;color:#f3eee4;font:1rem system-ui;text-align:center;padding:20vh 1rem}button{padding:1rem;font:inherit}</style>
+          <p role="status">Siedlung wird geladen …</p>
+          <button hidden onclick="location.reload()">Erneut versuchen</button>
+          <script>
+          async function launch() {
+            const response = await fetch('./build-info.json?check=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(15000) });
+            if (!response.ok) throw new Error('Version unavailable');
+            const { sha } = await response.json();
+            if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Invalid release');
+            location.replace('./releases/' + sha + '/');
+          }
+          launch().catch(() => {
+            document.querySelector('p').textContent = 'Die Spielversion konnte nicht geladen werden.';
+            document.querySelector('button').hidden = false;
+          });
+          </script>
+          </html>
+          HTML
+          grep -q '<base href=' "$release/index.html"
+          test -s "$release/src/main.js"
+          test -s "$release/src/ui/app.css"
+          test -s "$release/src/runtime/active-runtime-production-logistics-loop-orchestration.js"
           touch site/.nojekyll
           printf '{"line":"legacy","sha":"ab985c7794a889377be0894ace4e339e9849f978"}\n' > site/build-info.json
           printf '{"line":"development","sha":"%s"}\n' "$(git -C development rev-parse HEAD)" > site/test/build-info.json
