@@ -261,6 +261,10 @@ try {
   await reload(19);
   assert.equal(metric(hqId, 'HQ'), '7 von 13 Wohnplätzen belegt');
   assert.equal(metric(medium, 'HOUSE_MIDDLE'), 'Wohnen 0/3');
+  const afterConstruction = fishStock(hqId);
+  advanceUntil(() => fishStock(hqId) > afterConstruction, "fish delivered after loading completed village");
+  await reload(20);
+  advanceUntil(() => fishStock(hqId) > afterConstruction + 1, "fish delivered after second Continue");
   console.log('Medium house, two carrier deliveries, completion and reload passed.');
   console.log('Second carrier fish delivery and reload passed.');
   console.log('First resident arrival, two houses and reload passed.');

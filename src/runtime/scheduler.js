@@ -1,5 +1,7 @@
 export class Scheduler {
   #phases;
+  #lastError = null;
+  get lastError() { return this.#lastError; }
   #systems = new Map();
   #running = false;
   #timer = null;
@@ -35,7 +37,15 @@ export class Scheduler {
 
   step(dtMs = this.#stepMs) {
     for (const phase of this.#phases) {
-      for (const tick of this.#systems.get(phase).values()) tick(dtMs);
+      for (const [id, tick] of this.#systems.get(phase)) {
+        try {
+          tick(dtMs);
+        } catch (error) {
+          this.#lastError = Object.freeze({ phase, id, step: this.#completedStepIndex,
+            message: String(error?.message ?? error), stack: String(error?.stack ?? '').slice(0, 2048) });
+          throw error;
+        }
+      }
     }
     this.#completedStepIndex += 1;
     const boundary = Object.freeze({

@@ -58,13 +58,21 @@ export function createPlayerSystemMenuIntegration({
     if (mode === 'START') availability();
   }
 
+  let beforePause = null;
+  let continuedAt = null;
+  function clock() {
+    return { state: runtime.state, running: runtime.scheduler?.running,
+      step: runtime.scheduler?.completedStepIndex };
+  }
+
   function showPause() {
     if (mode === 'START') return false;
     closeCompetingSurfaces();
+    beforePause = clock();
     if (runtime.state === 'RUNNING') runtime.pause();
     mode = 'PAUSE';
     helpOpen = false;
-    feedback('Spiel pausiert');
+    feedback('Spiel pausiert · Schritt ' + beforePause.step);
     render();
     return true;
   }
@@ -119,6 +127,7 @@ export function createPlayerSystemMenuIntegration({
     }
     const result = saveLifecycle.continueFromStorage();
     if (result.status === 'CONTINUED') {
+      continuedAt = clock();
       mode = 'GAME';
       buildIntegration?.setExternalSurfaceLock?.(null);
       runtimeBoundary.renderCurrentWorld();
@@ -142,6 +151,43 @@ export function createPlayerSystemMenuIntegration({
     }
   }
 
+  async function shareDiagnosis() {
+    if (busy) return;
+    try {
+      const raw = runtimeBoundary.browserSaveGameStorage.read();
+      if (raw == null) return feedback('Kein Spielstand vorhanden');
+      const live = runtimeBoundary.getActiveRuntimeComposition().authoritative;
+      const report = {
+        release: documentRef.baseURI.match(/releases\/([a-f0-9]{40})\//)?.[1] ?? null,
+        mode, continuedAt, beforePause, now: clock(),
+        simulationError: runtime.scheduler.lastError ?? null,
+        units: live.domains.units.ids().map(id => live.domains.units.get(id)),
+        assignments: live.workforceAssignments,
+        transports: live.transportExecutions,
+        stocks: live.buildingStocks,
+        savedPayload: raw,
+      };
+      const file = new File([JSON.stringify(report)], 'Neue-Siedler-Diagnose.json',
+        { type: 'application/json' });
+      const files = [file];
+      if (navigator.share && navigator.canShare?.({ files })) {
+        try {
+          await navigator.share({ files });
+          return;
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+        }
+      }
+      const link = documentRef.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    } catch (error) {
+      feedback('Diagnose fehlgeschlagen: ' + error.message);
+    }
+  }
+
   function action(event) {
     const button = event.target instanceof Element ? event.target.closest('[data-system-action]') : null;
     if (!button || button.disabled) return;
@@ -152,6 +198,7 @@ export function createPlayerSystemMenuIntegration({
     else if (value === 'RESUME') resume();
     else if (value === 'SAVE') void save();
     else if (value === 'HELP') { helpOpen = !helpOpen; render(); }
+    else if (value === 'DIAGNOSIS') void shareDiagnosis();
     else if (value === 'FULLSCREEN') void fullscreen();
   }
 
