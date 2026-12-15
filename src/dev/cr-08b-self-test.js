@@ -11,6 +11,13 @@ export function runCr08bSelfTest() {
 
   check('partial-step-moves-deterministically-on-direct-line',()=>{const next=DirectTargetMovementExecution.advance(moving,2);return next.state==='MOVING'&&nearlyEqual(next.currentPosition.x,1.2)&&nearlyEqual(next.currentPosition.y,1.6)&&next.targetPosition.x===3&&next.targetPosition.y===4;});
   check('arrival-snaps-exactly-to-target-and-becomes-idle',()=>{const next=DirectTargetMovementExecution.advance(moving,5);return next.state==='IDLE'&&next.targetPosition===null&&next.currentPosition.x===3&&next.currentPosition.y===4;});
+  check('rounded-step-arrives-at-waypoint', () => {
+    const next = DirectTargetMovementExecution.advance({
+      ...moving, currentPosition: {x: 2.3, y: 1.5}, targetPosition: {x: 2.5, y: 1.5}
+    }, 0.2);
+    return next.state === 'IDLE' && next.targetPosition === null &&
+      next.currentPosition.x === 2.5 && next.currentPosition.y === 1.5;
+  });
   check('overshoot-does-not-pass-target',()=>{const next=DirectTargetMovementExecution.advance(moving,99);return next.state==='IDLE'&&next.currentPosition.x===3&&next.currentPosition.y===4;});
   check('idle-carrier-remains-unchanged',()=>{const next=DirectTargetMovementExecution.advance(idle,1);return next.state==='IDLE'&&next.currentPosition.x===2&&next.currentPosition.y===2&&next.targetPosition===null;});
   check('execution-is-repeatable-for-equal-inputs',()=>JSON.stringify(DirectTargetMovementExecution.advance(moving,2))===JSON.stringify(DirectTargetMovementExecution.advance(moving,2)));

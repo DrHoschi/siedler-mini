@@ -37,11 +37,13 @@ export class DirectTargetMovementExecution {
       y: current.currentPosition.y + (target.y - current.currentPosition.y) * ratio
     };
 
+    // A fractional step can round to the exact waypoint even when step < remaining.
+    const arrived = nextPosition.x === target.x && nextPosition.y === target.y;
     return CarrierMovementContract.define({
       unitId: current.unitId,
       currentPosition: nextPosition,
-      state: 'MOVING',
-      targetPosition: target
+      state: arrived ? 'IDLE' : 'MOVING',
+      targetPosition: arrived ? null : target
     });
   }
 }
