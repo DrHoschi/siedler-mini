@@ -1,3 +1,5 @@
+import { professionView, renderNewcomers } from './resident-profession-view.js';
+
 function setHidden(element, hidden) {
   if (!element) return;
   element.hidden = hidden;
@@ -37,6 +39,7 @@ export function createPlayerEconomySettlementOverviewIntegration({
 
   function render() {
     const value = projection();
+    renderNewcomers(surface.querySelector('[data-newcomers]'), runtime.getActiveRuntimeComposition?.().authoritative);
     const fields = {
       '[data-settlement-population]': value.population.count,
       '[data-settlement-housing]': `${value.housing.occupancy}/${value.housing.capacity}`,
@@ -46,7 +49,7 @@ export function createPlayerEconomySettlementOverviewIntegration({
     };
     for (const [selector, text] of Object.entries(fields)) {
       const element = surface.querySelector(selector);
-      if (element) element.textContent = String(text);
+      if (element && element.textContent !== String(text)) element.textContent = String(text);
     }
     surface.dataset.housingStatus = value.housing.status;
     surface.dataset.population = String(value.population.count);
@@ -90,12 +93,24 @@ export function createPlayerEconomySettlementOverviewIntegration({
   };
   const onSurface = event => {
     const action = event.target instanceof Element ? event.target.closest('[data-settlement-action]')?.dataset?.settlementAction : null;
+    if (action === 'SELECT_RESIDENT') {
+      event.stopPropagation();
+      const id = event.target.closest('[data-person]').dataset.person;
+      if (!professionView(runtime.getActiveRuntimeComposition().authoritative, id)) return;
+      hide();
+      selectionController.restore({ kind: 'person', id });
+      return;
+    }
     if (action === 'CLOSE') {
       event.stopPropagation();
       hide();
     }
   };
 
+  const stopSelection = selectionController.subscribe?.(({ context }) => {
+    if (open && context?.selected) hide();
+  });
+  const unsubscribe = runtime.runtime?.scheduler?.onCompletedStep(() => { if (open) render(); });
   entryButton.addEventListener('click', onEntry);
   surface.addEventListener('click', onSurface);
   setHidden(surface, true);
@@ -116,6 +131,8 @@ export function createPlayerEconomySettlementOverviewIntegration({
       hiddenSurfaceTouchIsolation: true,
     }),
     destroy() {
+      unsubscribe?.();
+      stopSelection?.();
       entryButton.removeEventListener('click', onEntry);
       surface.removeEventListener('click', onSurface);
       hide();

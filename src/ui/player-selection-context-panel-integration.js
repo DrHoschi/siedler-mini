@@ -1,5 +1,5 @@
 import { canInviteResident } from '../runtime/first-resident-arrival.js';
-import { canAppointCarrier } from '../runtime/appoint-resident-carrier.js';
+import { professionView, renderProfessionPicker } from './resident-profession-view.js';
 import { projectWoodcuttingView, SPECIALIST_NAMES } from './woodcutting-view.js';
 
 function deepFreeze(value) {
@@ -165,6 +165,7 @@ function buildingProjection(selected, authoritative) {
 
 function personProjection(selected, authoritative) {
   const actor = projectWoodcuttingView(authoritative)?.persons.get(selected.id);
+  const profession = professionView(authoritative, selected.id);
   const home = findHomeAssignment(authoritative, selected.id);
   const workforce = findWorkforceForPerson(authoritative, selected.id);
   const carrier = findCarrier(authoritative, selected.id);
@@ -183,13 +184,13 @@ function personProjection(selected, authoritative) {
   return deepFreeze({
     kind: 'person',
     id: selected.id,
-    canAppointCarrier: canAppointCarrier(authoritative, selected.id),
-    title: SPECIALIST_NAMES[actor?.role] ?? 'Bewohner',
+    profession,
+    title: profession?.label ?? SPECIALIST_NAMES[actor?.role] ?? 'Bewohner',
     definitionId: null,
     primaryStatus,
-    primaryStatusLabel: actor?.action ?? lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
+    primaryStatusLabel: actor?.action ?? profession?.status ?? lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
     blockingReason: null,
-    metric: carrier?.state ? `Träger · ${lifecycleLabel(carrier.state)}`
+    metric: profession ? null : carrier?.state ? `Träger · ${lifecycleLabel(carrier.state)}`
       : workforce?.availability ? `Arbeit · ${lifecycleLabel(workforce.availability)}`
         : null,
     details,
@@ -250,6 +251,7 @@ function renderPanel(projection, panel) {
   panel.hidden = !selected;
   panel.setAttribute('aria-hidden', selected ? 'false' : 'true');
   panel.dataset.contextMode = projection.mode;
+  renderProfessionPicker(panel, selected?.profession);
   if (!selected) return projection;
 
   const kind = panel.querySelector('[data-context-kind]');
@@ -262,11 +264,9 @@ function renderPanel(projection, panel) {
   const technical = panel.querySelector('[data-context-technical]');
   const inviteButton = panel.querySelector('[data-context-action="INVITE_RESIDENT"]');
   if (inviteButton) inviteButton.hidden = !selected.canInviteResident;
-  const appointButton = panel.querySelector('[data-context-action="APPOINT_CARRIER"]');
-  if (appointButton) appointButton.hidden = !selected.canAppointCarrier;
-  if (kind) kind.textContent = selected.kind === 'building' ? 'Gebäude' : 'Person';
+  if (kind) kind.textContent = selected.profession?.name ?? (selected.kind === 'building' ? 'Gebäude' : 'Person');
   if (title) title.textContent = selected.title;
-  if (subtitle) subtitle.textContent = selected.kind === 'building' ? (selected.definitionId ?? '') : 'Bewohner';
+  if (subtitle) subtitle.textContent = selected.profession ? '' : selected.kind === 'building' ? (selected.definitionId ?? '') : 'Bewohner';
   if (status) status.textContent = selected.primaryStatusLabel;
   if (metric) {
     metric.textContent = selected.metric ?? '';
@@ -356,8 +356,11 @@ export function createPlayerSelectionContextPanelIntegration({
       refresh();
       return;
     }
-    if (action === 'APPOINT_CARRIER' && projection.selected?.canAppointCarrier) {
-      runtime.appointCarrier(projection.selected.id);
+    if ((action === 'SET_PROFESSION' || action === 'CANCEL_PROFESSION') && projection.selected?.profession) {
+      const person = projection.selected.profession;
+      const role = action === 'CANCEL_PROFESSION' ? person.role : event.target.closest('[data-profession]').dataset.profession;
+      runtime.setProfession(person.id, role);
+      panel.querySelector('[data-profession-picker]').open = false;
       refresh();
       return;
     }

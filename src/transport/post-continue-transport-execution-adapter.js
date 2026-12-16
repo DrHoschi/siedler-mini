@@ -61,9 +61,8 @@ export class PostContinueTransportExecutionAdapter {
     if (previous?.availability !== 'FREE') throw new Error('transport dispatch requires current FREE workforce');
     if (!current.workforceProfiles.find(value => value.personId === unitId)?.capabilities?.includes('CAN_SIMPLE_TRANSPORT')) throw new Error('current transport workforce capability required');
     const movement = CarrierMovementContract.define({ unitId, currentPosition: current.domains.units.get(unitId)?.position, state: 'IDLE', targetPosition: null });
-    if (!this.__carrierAssignments.getCarrier(unitId)) {
-      this.__carrierAssignments.registerAvailableCarrier(current.domains.units.get(unitId).carrier);
-    }
+    // Rejoining carriers may have moved or worked elsewhere since their last dispatch.
+    this.__carrierAssignments.registerAvailableCarrier(current.domains.units.get(unitId).carrier);
     const assignment = this.__carrierAssignments.assign(job, { unitId });
     if (assignment.unitId !== unitId) throw new Error('carrier/workforce dispatch mismatch');
     const binding = Object.freeze({ jobId: job.id, unitId, job, assignment: { jobId: job.id, unitId }, execution: dispatch.execution, workforceAssignmentId: dispatch.workforce.assignmentId });
@@ -158,7 +157,7 @@ export class PostContinueTransportExecutionAdapter {
     }
     const completion = this.#completion.complete({ settlementCommit: commit, execution });
     this.#pickup.releaseCompleted(completion.job);
-    this.#finalizeTerminal(job.id);
+    this.#finalizeTerminal(job.id, completion.carrierRelease.carrier);
     return Object.freeze({ status: 'COMPLETED', completion });
   }
 
@@ -194,17 +193,15 @@ export class PostContinueTransportExecutionAdapter {
     const result = this.#finishDelivery({ binding, execution, delivery, commit });
     return Object.freeze({ kind: 'im20f-delivered-recovery-result', decision, status: result.status, job: result.completion?.job ?? job, carrierRelease: result.completion?.carrierRelease ?? null, claim: this.#state.resourceClaims.get(job.claimId) });
   }
-  #finalizeTerminal(jobId) {
+  #finalizeTerminal(jobId, carrier) {
     const terminalExecution = this.#executions.get(jobId);
     if (terminalExecution) this.#terminalEvidence.set(jobId, terminalExecution);
     this.#bindings.delete(jobId);
     this.#executions.delete(jobId);
     this.#movement.delete(jobId);
     this.#cargo.delete(jobId);
-    const snapshot = this.#completionAssignmentsSnapshot();
-    for (const carrier of snapshot.carriers) {
-      this.#state.domains.units.update(carrier.unitId, draft => { draft.carrier = structuredClone(carrier); });
-    }
+    // Other cached carriers may have changed profession between deliveries.
+    this.#state.domains.units.update(carrier.unitId, draft => { draft.carrier = structuredClone(carrier); });
   }
   authoritativeTransportState() {
     const snapshot = this.#completionAssignmentsSnapshot();

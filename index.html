@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#171b20">
   <meta name="robots" content="noindex,nofollow">
-  <title>Neue Siedler – Der achte Siedler</title>
+  <title>Neue Siedler – Berufe</title>
   <link rel="stylesheet" href="src/ui/app.css?v=jagd-1">
 </head>
 <body>
@@ -37,7 +37,7 @@
       <div class="player-system-card">
         <span class="player-system-kicker">Neue Siedler</span>
         <h1>Siedlung beginnen</h1>
-        <p>Du hast sieben Siedler? Tippe auf dein fertiges mittleres Wohnhaus und wähle „Siedler einladen“.</p>
+        <p>Tippe einen zugezogenen Siedler an und wähle seinen Beruf. Du findest ihn auch unter „Siedlung“.</p>
         <div class="player-system-actions">
           <button type="button" data-system-action="NEW_GAME">Neues Spiel</button>
           <button type="button" data-system-action="CONTINUE">Weiterspielen</button>
@@ -67,6 +67,7 @@
         <h2>Kurzhilfe</h2>
         <p>Tippe Gebäude oder Bewohner an, um Details zu sehen. Unter „Bauen“ wählst du ein Gebäude und anschließend den Zielort in der Welt. Die Siedlungsübersicht zeigt Bevölkerung, Wohnraum und Gold.</p>
         <p>Der siebte Siedler zieht von selbst ins kleine Wohnhaus ein. Baue ein mittleres Wohnhaus mit 4 Holz und 2 Stein. Dort kannst du den achten Siedler einladen. Er zählt ab seiner Ankunft.</p>
+        <p>Unter „Siedlung“ kannst du die Zugezogenen auswählen. Jede Hütte hat einen Arbeitsplatz. Für einen zweiten Fischer brauchst du eine weitere Fischerhütte. Bei einem Berufswechsel beendet der Siedler zuerst seinen Auftrag.</p>
         <button type="button" data-system-action="HELP">Schließen</button>
       </div>
     </aside>
@@ -101,7 +102,22 @@
           <span class="context-panel-metric" data-context-metric hidden></span>
         </div>
         <button type="button" class="appoint-carrier" data-context-action="INVITE_RESIDENT" hidden>Siedler einladen</button>
-        <button type="button" class="appoint-carrier" data-context-action="APPOINT_CARRIER" hidden>Als Träger einsetzen</button>
+        <div class="profession-queue" data-profession-queue hidden>
+          <span aria-live="polite"></span>
+          <button type="button" data-context-action="CANCEL_PROFESSION">Abbrechen</button>
+        </div>
+        <details class="profession-picker" data-profession-picker hidden>
+          <summary>Beruf wählen</summary>
+          <div class="profession-grid" role="group" aria-label="Beruf auswählen">
+            <button type="button" data-context-action="SET_PROFESSION" data-profession="CARRIER"></button>
+            <button type="button" data-context-action="SET_PROFESSION" data-profession="BUILDER"></button>
+            <button type="button" data-context-action="SET_PROFESSION" data-profession="LUMBERJACK"></button>
+            <button type="button" data-context-action="SET_PROFESSION" data-profession="QUARRY_WORKER"></button>
+            <button type="button" data-context-action="SET_PROFESSION" data-profession="FISHER"></button>
+            <button type="button" data-context-action="SET_PROFESSION" data-profession="HUNTER"></button>
+            <button type="button" data-context-action="SET_PROFESSION" data-profession="GENERAL_RESIDENT"></button>
+          </div>
+        </details>
         <div class="context-panel-details" data-context-details></div>
         <div class="context-panel-block" data-context-block hidden></div>
         <div class="context-panel-technical" data-context-technical></div>
@@ -119,6 +135,10 @@
           <div><span>Wohnen</span><strong data-settlement-housing>—</strong><small data-settlement-housing-status>—</small></div>
           <div><span>Freie Plätze</span><strong data-settlement-available>—</strong></div>
           <div><span>Gold</span><strong data-settlement-gold>—</strong></div>
+        </div>
+        <div class="newcomers" data-newcomers hidden>
+          <strong>Zugezogene · Beruf wählen</strong>
+          <div data-newcomer-list></div>
         </div>
       </section>
       <section class="workarea-workspace" data-player-workarea-controls data-ui-region="workarea-controls" hidden aria-hidden="true" aria-label="Arbeitsbereich bearbeiten">

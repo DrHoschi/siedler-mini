@@ -1,4 +1,4 @@
-import { StableIdAllocator } from '../world/stable-id.js';
+import { parseStableId, StableIdAllocator } from '../world/stable-id.js';
 import { BuildingStockContract } from '../domain/building-stock-contract.js';
 import { ActiveRuntimeProductionSupplyOrchestration as Supply } from './active-runtime-production-supply-orchestration.js';
 import { CarrierAssignmentService } from '../transport/carrier-assignment-service.js';
@@ -151,13 +151,24 @@ export class ActiveRuntimeProductionLogisticsLoopOrchestration {
         if (job.status!=='PENDING'||adapter.hasActiveResourceTransport(job.resourceId)) continue;
         const reservations=a.buildingStockTransportReservations.filter(r=>r.jobId===job.id&&r.state==='ACTIVE');
         if (reservations.length!==1) continue;
-        const candidates=a.workforceProfiles.map(profile=>({profile,state:this.#get().authoritative.workforceAssignments.find(w=>w.personId===profile.personId)})).filter(candidate=>candidate.state?.availability==='FREE'&&a.domains.units.get(candidate.profile.personId)?.carrier&&CarrierContract.isSuitableForJob(a.domains.units.get(candidate.profile.personId).carrier,job));
+        const workers = this.#get().authoritative.workforceAssignments;
+        const candidates = a.workforceProfiles
+          .filter(profile => profile.capabilities.includes(Dispatch.requiredCapability))
+          .map(profile => ({ profile, state: workers.find(w => w.personId === profile.personId) }))
+          .filter(({ profile, state }) => {
+            const unit = a.domains.units.get(profile.personId);
+            return state?.availability === 'FREE' && unit?.carrier && !unit.pendingProfession
+              && CarrierContract.isSuitableForJob(unit.carrier, job);
+          });
         if (!candidates.length) {results.push({status:'WAITING_FOR_CARRIER',jobId:job.id});continue;}
-        // Prefer the newly appointed carrier for fish pickups when both are free.
+        // The persisted job sequence rotates fish pickups without a separate save counter.
         const fishPickup = a.domains.buildings.get(reservations[0].sourceBuildingId)?.identity?.definitionId === 'FISHER'
           && a.resourceState.getDefinition(job.definitionId)?.technicalName === 'fish';
-        const secondCarrier = fishPickup && candidates.find(({profile}) => a.domains.units.get(profile.personId).residentOrigin === 'FIRST_ARRIVAL');
-        const dispatch=Dispatch.dispatch({reservation:reservations[0],candidates:secondCarrier ? [secondCarrier] : candidates,projectionRefs:{jobId:job.id,claimId:job.claimId,demandId:job.demandId,resourceId:job.resourceId,assignmentId:ids.next('assignment')},eligibility:{preconditionsPassed:true}});
+        const arrivals = fishPickup ? candidates.filter(({profile}) =>
+          ['FIRST_ARRIVAL', 'SECOND_ARRIVAL'].includes(a.domains.units.get(profile.personId).residentOrigin)
+        ).sort((x, y) => x.profile.personId.localeCompare(y.profile.personId)) : [];
+        const preferred = arrivals.length ? arrivals[(parseStableId(job.id).sequence - 1) % arrivals.length] : null;
+        const dispatch=Dispatch.dispatch({reservation:reservations[0],candidates:preferred ? [preferred] : candidates,projectionRefs:{jobId:job.id,claimId:job.claimId,demandId:job.demandId,resourceId:job.resourceId,assignmentId:ids.next('assignment')},eligibility:{preconditionsPassed:true}});
         if (dispatch) adapter.installDispatch(dispatch);
       }
       this.#registerTransports(adapter);

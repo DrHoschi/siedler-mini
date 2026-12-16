@@ -57,7 +57,10 @@ export class CarrierAssignmentService {
   registerAvailableCarrier(input) {
     const carrier = CarrierContract.define(input);
     if (carrier.state !== 'AVAILABLE') throw new Error('new carrier must be available');
-    if (!this.#carriers.has(carrier.unitId)) this.#carriers.set(carrier.unitId, carrier);
+    if (this.#carriers.get(carrier.unitId)?.state === 'OCCUPIED') {
+      throw new Error('cannot replace an occupied carrier');
+    }
+    this.#carriers.set(carrier.unitId, carrier);
   }
 
   assign(job, { unitId = null } = {}) {

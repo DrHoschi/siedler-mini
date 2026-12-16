@@ -108,6 +108,7 @@ function builderAssignment(owners, site, builders) {
   }
   const worker = owners.workforceAssignments.find(state =>
     state.availability === 'FREE' && builders.some(profile => profile.personId === state.personId)
+    && !owners.domains.units.get(state.personId).pendingProfession
     && routeToSite(owners, owners.domains.units.get(state.personId), site));
   if (!worker) return { owners, worker: null };
 

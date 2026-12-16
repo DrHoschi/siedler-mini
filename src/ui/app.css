@@ -253,3 +253,38 @@ button{touch-action:manipulation}
     background:linear-gradient(currentColor,currentColor) center / 100% 2px no-repeat;
   }
 }
+
+/* Resident professions. Keep the picker reachable on short landscape screens. */
+.player-context-panel:has(.profession-picker:not([hidden])),.settlement-overview-workspace{
+  max-height:calc(100dvh - 76px - var(--safe-top) - var(--safe-bottom));overflow-y:auto;overscroll-behavior:contain
+}
+.profession-picker,.profession-queue{grid-column:1/-1}
+.profession-picker summary,.profession-grid button{-webkit-tap-highlight-color:transparent}
+.profession-picker summary:active,.profession-grid button:active{filter:brightness(1.25)}
+.player-context-panel:has(.profession-picker:not([hidden])) .context-panel-heading{flex-wrap:wrap;row-gap:2px}
+.player-context-panel:has(.profession-picker:not([hidden])) .context-panel-title{white-space:normal;overflow-wrap:anywhere}
+.profession-queue[hidden],.profession-picker[hidden],.newcomers[hidden]{display:none}
+.profession-picker summary,.profession-grid button,.profession-queue button,.newcomers button{
+  border:1px solid #49545d;border-radius:9px;color:#f3eee4;background:#292f36;min-height:44px;font-size:.8rem;cursor:pointer
+}
+.profession-picker summary{
+  display:flex;align-items:center;justify-content:space-between;padding:0 12px;
+  background:#354431;border-color:#788f60;font-weight:700;list-style:none
+}
+.profession-picker summary::-webkit-details-marker{display:none}
+.profession-picker summary::after{content:"⌄";font-size:1.1rem}
+.profession-picker[open] summary::after{transform:rotate(180deg)}
+.profession-grid,.newcomers [data-newcomer-list]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:7px}
+.profession-grid button:last-child{grid-column:1/-1}
+.profession-grid button[aria-pressed="true"]{color:#d8f1b1;background:#334431;border-color:#95b374}
+.profession-grid button[aria-pressed="true"]::before{content:"✓ "}
+.profession-grid button[data-queued="true"]{border-color:#e3ba77;color:#f3d9aa}
+.profession-queue{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#f3d9aa;font-size:.76rem}
+.profession-queue button{padding:0 10px}
+.newcomers{padding-top:4px;font-size:.78rem}
+.newcomers button{display:grid;gap:3px;text-align:left;padding:9px 10px;overflow-wrap:anywhere}
+.newcomers button span{font-size:.73rem;color:#c1d9a1}
+@media(max-height:520px) and (orientation:landscape){
+  .profession-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .profession-grid button:last-child{grid-column:auto}
+}

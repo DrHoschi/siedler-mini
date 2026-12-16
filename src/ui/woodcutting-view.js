@@ -125,10 +125,12 @@ export function projectWoodcuttingView(owners) {
   const incoming = buildings.find(building => building.incomingResident)?.incomingResident;
   const newcomer = units.find(unit => unit.residentOrigin === 'FIRST_ARRIVAL');
   const movedIn = Boolean(newcomer);
-  const eighth = units.some(unit => unit.residentOrigin === 'SECOND_ARRIVAL');
+  const latest = units.find(unit => unit.residentOrigin === 'SECOND_ARRIVAL');
+  const eighth = Boolean(latest);
+  const latestRole = persons.get(latest?.id)?.role;
   const secondCarrier = Boolean(newcomer?.carrier);
   const carryingFish = secondCarrier && transport.cargo.get(newcomer.id) === 'fish';
-  return { trees, persons, huts, houses, incoming, movedIn, eighth, secondCarrier, carryingFish, housingLabel, delivered, arrivals: transport.arrivals };
+  return { trees, persons, huts, houses, incoming, movedIn, eighth, latestRole, secondCarrier, carryingFish, housingLabel, delivered, arrivals: transport.arrivals };
 }
 
 export function renderWoodcuttingProgress(view, root = document) {
@@ -147,7 +149,10 @@ export function renderWoodcuttingProgress(view, root = document) {
     detail = house.progress > 0 ? `Bauarbeiter baut · ${Math.round(house.progress * 100)} %` : house.materialLabel;
   } else if (house) {
     detail = view.housingLabel;
-    if (view.eighth) headline = 'Der achte Siedler ist eingezogen';
+    if (view.eighth) {
+      headline = SPECIALIST_NAMES[view.latestRole] ? 'Siedler 8 · ' + SPECIALIST_NAMES[view.latestRole] : 'Der achte Siedler ist eingezogen';
+      if (view.latestRole === 'GENERAL_RESIDENT') detail = 'Unter „Siedlung“ einen Beruf wählen';
+    }
     else if (view.movedIn && [...view.houses.values()].some(home => home.ready && home.sprite === 'mediumHouse')) {
       headline = 'Mittleres Wohnhaus antippen und Siedler einladen';
     } else if (view.secondCarrier) {
