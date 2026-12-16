@@ -155,6 +155,14 @@ export function buildWorldRenderCommands(projection, {
   for (const person of sortById(projection.persons)) {
     const personPoint = point(person.position, scale, originOffset);
     const actor = woodcutting?.persons.get(person.id);
+    // Keep a finished house tappable while the builder is still at its center.
+    // The sprite and hit area use the same offset. Simulation positions stay unchanged.
+    if (actor?.role === 'BUILDER' && projection.buildings.some(building =>
+      woodcutting.houses.get(building.id)?.ready && building.position.x === person.position.x
+        && building.position.y === person.position.y)) {
+      personPoint.x -= 0.34 * scale;
+      personPoint.y += 0.30 * scale;
+    }
     commands.push({
       type: 'fillCircle',
       role: 'person',

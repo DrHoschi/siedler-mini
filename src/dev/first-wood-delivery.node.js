@@ -237,6 +237,7 @@ try {
   assert.deepEqual(carrierIds(), [founders[0], newcomer]);
   assert.equal(metric(house, 'HOUSE_SMALL'), 'Wohnen 1/2');
   const medium = placeHouse(4, 4, 'HOUSE_MIDDLE');
+  assert.equal(game.inviteResident(medium), false);
   const hauling = new Set();
   const mediumState = () => owners().constructionProgress.find(row => row.buildingId === medium)?.state;
   advanceUntil(() => {
@@ -265,6 +266,52 @@ try {
   advanceUntil(() => fishStock(hqId) > afterConstruction, "fish delivered after loading completed village");
   await reload(20);
   advanceUntil(() => fishStock(hqId) > afterConstruction + 1, "fish delivered after second Continue");
+
+  const incoming = () => game.domains.buildings.get(medium).incomingResident;
+  const previousResidents = [...founders, newcomer];
+  assert.equal(game.inviteResident(hqId), false);
+  assert.equal(game.inviteResident(fishery), false);
+  assert.equal(game.inviteResident(second), false);
+  assert.equal(game.inviteResident(medium), true);
+  assert.equal(game.inviteResident(medium), false);
+  const departure = { ...incoming().position };
+  game.runtime.scheduler.step(100);
+  const enRoute = { ...incoming().position };
+  assert.notDeepEqual(enRoute, departure);
+  await reload(21);
+  assert.deepEqual(incoming().position, enRoute);
+  assert.equal(game.inviteResident(medium), false);
+  assert.deepEqual(incoming().position, enRoute);
+  assert.equal(metric(hqId, 'HQ'), '7 von 13 Wohnplätzen belegt');
+  assert.equal(metric(medium, 'HOUSE_MIDDLE'), 'Wohnen 0/3');
+  advanceUntil(() => {
+    if (!incoming()) return true;
+    assert.equal(owners().populationProjection.count, 7);
+    assert.equal(owners().homeAssignments.length, 7);
+    assert.deepEqual(game.domains.units.ids(), previousResidents);
+    return false;
+  }, 'invited resident reaches the medium house');
+  const eighth = game.domains.units.ids().find(id => !previousResidents.includes(id));
+  assert.ok(eighth);
+  const checkSecondArrival = () => {
+    assert.ok(!incoming());
+    assert.deepEqual(game.domains.units.ids(), [...previousResidents, eighth]);
+    assert.equal(game.domains.units.get(eighth).residentOrigin, 'SECOND_ARRIVAL');
+    assert.deepEqual(carrierIds(), [founders[0], newcomer]);
+    assert.equal(owners().populationProjection.count, 8);
+    assert.equal(owners().homeAssignments.length, 8);
+    assert.deepEqual(owners().homeAssignments.filter(row => row.homeBuildingId === medium)
+      .map(row => row.personId), [eighth]);
+    assert.equal(metric(hqId, 'HQ'), '8 von 13 Wohnplätzen belegt');
+    assert.equal(metric(medium, 'HOUSE_MIDDLE'), 'Wohnen 1/3');
+    assert.equal(hud['#hud-population'].textContent, '8');
+    assert.equal(game.inviteResident(medium), false);
+  };
+  checkSecondArrival();
+  await reload(22);
+  for (let step = 0; step < 100; step++) game.runtime.scheduler.step(100);
+  checkSecondArrival();
+  console.log('Second resident invitation, arrival and reload without duplicates passed.');
   console.log('Medium house, two carrier deliveries, completion and reload passed.');
   console.log('Second carrier fish delivery and reload passed.');
   console.log('First resident arrival, two houses and reload passed.');

@@ -1,3 +1,4 @@
+import { canInviteResident } from '../runtime/first-resident-arrival.js';
 import { canAppointCarrier } from '../runtime/appoint-resident-carrier.js';
 import { projectWoodcuttingView, SPECIALIST_NAMES } from './woodcutting-view.js';
 
@@ -116,6 +117,9 @@ function buildingProjection(selected, authoritative) {
   const scene = projectWoodcuttingView(authoritative);
   const hut = scene?.huts.get(selected.id);
   const hq = scene && selected.definitionId === 'HQ';
+  const medium = selected.definitionId === 'HOUSE_MIDDLE';
+  const incoming = medium && authoritative.domains.buildings.get(selected.id)?.incomingResident;
+  const invitation = medium && canInviteResident(authoritative, selected.id);
   const construction = findConstruction(authoritative, selected.id);
   const housing = findHousing(authoritative, selected.id);
   const workforce = findWorkforceForBuilding(authoritative, selected.id);
@@ -141,7 +145,9 @@ function buildingProjection(selected, authoritative) {
     title: hut ? hut.name : hq ? 'Rathaus' : definitionLabel(selected.definitionId),
     definitionId: selected.definitionId ?? null,
     primaryStatus,
-    primaryStatusLabel: hut?.action ?? lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
+    canInviteResident: invitation,
+    primaryStatusLabel: incoming ? 'Auf dem Weg' : invitation ? 'Einzug möglich'
+      : medium && housing?.occupancy ? 'Bewohnt' : hut?.action ?? lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
     blockingReason: null,
     metric: hut?.ready ? `${hut.stored} ${hut.goods} am Lager` : hq ? scene.housingLabel : housing ? `Wohnen ${housing.occupancy}/${housing.capacity}`
       : construction ? `Bau ${Math.round(Number(construction.progress ?? 0) * 100)}%`
@@ -254,6 +260,8 @@ function renderPanel(projection, panel) {
   const block = panel.querySelector('[data-context-block]');
   const details = panel.querySelector('[data-context-details]');
   const technical = panel.querySelector('[data-context-technical]');
+  const inviteButton = panel.querySelector('[data-context-action="INVITE_RESIDENT"]');
+  if (inviteButton) inviteButton.hidden = !selected.canInviteResident;
   const appointButton = panel.querySelector('[data-context-action="APPOINT_CARRIER"]');
   if (appointButton) appointButton.hidden = !selected.canAppointCarrier;
   if (kind) kind.textContent = selected.kind === 'building' ? 'Gebäude' : 'Person';
@@ -290,6 +298,7 @@ export function createPlayerSelectionContextPanelIntegration({
   if (!(panel instanceof Element)) throw new TypeError('IM-21B Player Context Panel surface required');
 
   let mode = PlayerSelectionContextPanelModes.PEEK;
+  let unreachableHome = null;
   let projection = projectPlayerSelectionContextPanel({
     selectionContext: selectionController.getContext(),
     runtimeComposition: runtime.getActiveRuntimeComposition(),
@@ -314,7 +323,11 @@ export function createPlayerSelectionContextPanelIntegration({
       mode,
     });
     if (projection.selected) closeBuildWorkspace();
-    return renderPanel(projection, panel);
+    renderPanel(projection, panel);
+    if (projection.selected?.canInviteResident && projection.selected.id === unreachableHome) {
+      panel.querySelector('[data-context-status]').textContent = 'Weg versperrt';
+    } else unreachableHome = null;
+    return projection;
   }
 
   selectionController.setWorldSelectionGuard(() => placementController.getState()?.status !== 'ACTIVE');
@@ -337,6 +350,12 @@ export function createPlayerSelectionContextPanelIntegration({
       : null;
     if (!action) return;
     event.stopPropagation();
+    if (action === 'INVITE_RESIDENT' && projection.selected?.canInviteResident) {
+      const home = projection.selected.id;
+      unreachableHome = runtime.inviteResident(home) ? null : home;
+      refresh();
+      return;
+    }
     if (action === 'APPOINT_CARRIER' && projection.selected?.canAppointCarrier) {
       runtime.appointCarrier(projection.selected.id);
       refresh();
