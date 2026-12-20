@@ -32,7 +32,7 @@ jobs:
       - name: Checkout the playable settlement
         uses: actions/checkout@v4
         with:
-          ref: 185b7ffd908a7f3d289e30626033c1cdfea47d80
+          ref: 67bb636f4eddcc86e1f0614ae5c6f1ed4fcf3d68
           path: hunting
       - name: Checkout unchanged legacy reference
         uses: actions/checkout@v4
@@ -56,7 +56,7 @@ jobs:
           cp -a hunting/assets/icons/resources "$release/assets/icons/"
           # Keep the public URL on reload and preserve the release base for every relative URL.
           sed '/<head>/a\  <base href="./"><script>document.querySelector("base").href = new URL("./", location.href).href; history.replaceState(null, "", new URL("../../", document.baseURI));</script>' hunting/index.html > "$release/index.html"
-          printf '{"line":"fish-stocks","sha":"%s","release":"releases/%s/"}\n' "$version" "$version" > site/spiel/build-info.json
+          printf '{"line":"hunting-fur","sha":"%s","release":"releases/%s/"}\n' "$version" "$version" > site/spiel/build-info.json
           cat > site/spiel/index.html <<'HTML'
           <!doctype html>
           <html lang="de">
