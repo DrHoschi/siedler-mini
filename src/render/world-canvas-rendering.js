@@ -180,14 +180,16 @@ export function buildWorldRenderCommands(projection, {
   for (const person of sortById(projection.persons)) {
     const personPoint = point(person.position, scale, originOffset);
     const actor = woodcutting?.persons.get(person.id);
-    // Keep houses and work area controls tappable when workers are at its center.
-    // The sprite and hit area use the same offset. Simulation positions stay unchanged.
-    if (['BUILDER', 'FORESTER', 'HUNTER'].includes(actor?.role) && projection.buildings.some(building =>
-      (woodcutting.houses.get(building.id)?.ready || woodcutting.huts.get(building.id)?.forester || woodcutting.huts.get(building.id)?.hunting)
-        && building.position.x === person.position.x
-        && building.position.y === person.position.y)) {
-      personPoint.x += (actor.role === 'BUILDER' ? -0.34 : 0.34) * scale;
-      personPoint.y += 0.30 * scale;
+    // Leave the lodge center tappable, including just after construction when
+    // the carrier, builder and hunter can all be parked on the same tile.
+    const role = actor?.role;
+    if (['BUILDER', 'FORESTER', 'HUNTER', 'CARRIER'].includes(role) && projection.buildings.some(building => {
+      if (building.position.x !== person.position.x || building.position.y !== person.position.y) return false;
+      const hut = woodcutting.huts.get(building.id);
+      return hut?.hunting || (role !== 'CARRIER' && (woodcutting.houses.get(building.id)?.ready || hut?.forester));
+    })) {
+      personPoint.x += (role === 'BUILDER' ? -0.34 : 0.34) * scale;
+      personPoint.y += (role === 'CARRIER' ? -0.30 : 0.30) * scale;
     }
     commands.push({
       type: 'fillCircle',

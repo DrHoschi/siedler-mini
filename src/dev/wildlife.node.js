@@ -6,6 +6,7 @@ import { CoreDomainStores } from '../domain/core-domain-stores.js';
 import { advanceWildlife } from '../runtime/wildlife.js';
 import { projectWoodcuttingView } from '../ui/woodcutting-view.js';
 import { hud } from './player-entry-test-dom.js';
+import { hitTestWorldCommands } from '../ui/world-selection-context-projection.js';
 import { BuildingWorkAreaAuthority } from '../domain/building-work-area-authority.js';
 import { createPlayerPlacementConfirmCancelInteraction } from '../ui/player-placement-confirm-cancel-interaction.js';
 import '../main.js';
@@ -81,6 +82,12 @@ try {
   const hut = place('HUNTER', 3, 3).commitResult.buildingId;
   const area = new BuildingWorkAreaAuthority({ domains: game.domains, map: game.map.dimensions() });
   assert.equal(area.commit(hut, { shape: 'circle', cx: 3.5, cy: 1.5, radius: 0.5 }).status, 'COMMITTED');
+  until(() => hunting()?.phase === 'TO_GAME', 'lodge opens');
+  // The carrier can still be parked here after delivering the last construction material.
+  const scene = game.renderCurrentWorld();
+  const lodge = scene.commands.find(row => row.role === 'building' && row.sourceId === hut);
+  const center = { x: lodge.x + lodge.width / 2, y: lodge.y + lodge.height / 2 };
+  assert.deepEqual(hitTestWorldCommands(scene.commands, center), { kind: 'building', id: hut });
   until(() => hunting()?.phase === 'HUNTING', 'first hunt');
   const original = game.world.get(hunting().deerId);
   assert.deepEqual(original.position, { x: 3.5, y: 1.5 });
