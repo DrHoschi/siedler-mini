@@ -1,3 +1,5 @@
+import { FISH_STOCK } from '../domain/fish-stock.js';
+
 const FOREST_CELLS = Object.freeze([
   [0, 1], [1, 1], [3, 0], [5, 1], [5, 2], [6, 2],
   [6, 3], [7, 4], [4, 5], [2, 5], [0, 4],
@@ -40,7 +42,7 @@ export function seedFishingWater(world, map, domains) {
     .map(entity => Math.floor(entity.position.x) + ',' + Math.floor(entity.position.y)));
   for (const [x, y] of [[4, 0], [0, 0], [7, 5], [5, 5], [7, 0], [0, 5]]) {
     if (map.contains(x, y) && !occupied.has(x + ',' + y)) {
-      world.create('pond', { position: { x: x + 0.5, y: y + 0.5 }, state: 'AVAILABLE', catches: 0 });
+      world.create('pond', { position: { x: x + 0.5, y: y + 0.5 }, state: 'AVAILABLE', catches: 0, fishStock: FISH_STOCK.capacity });
     }
   }
   world.update(map.mapId, draft => { draft.metadata.fishingWater = 1; });

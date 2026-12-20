@@ -31,6 +31,9 @@ function sortById(entries) {
 
 const ROLE_SPRITES = Object.freeze({ CARRIER: 'carrier', BUILDER: 'builder', LUMBERJACK: 'lumberjack', FORESTER: 'forester', QUARRY_WORKER: 'miner', FISHER: 'fisher', HUNTER: 'hunter' });
 
+// Keep fish still after a catch and clear of workers on the bank.
+const FISH_SLOTS = [[-0.18, -0.31], [0.19, 0.31], [0.18, 0.06], [-0.19, -0.06]];
+
 const DEFAULT_PALETTE = Object.freeze({
   worldGround: '#334a35',
   gridCell: '#708070',
@@ -51,7 +54,8 @@ export function buildWorldRenderCommands(projection, {
   personRadius = 5,
   palette = DEFAULT_PALETTE,
   woodcutting = null,
-  wildlifeFocusId = null
+  wildlifeFocusId = null,
+  fishFocusId = null
 } = {}) {
   if (!projection || typeof projection !== 'object') throw new TypeError('projection required');
   if (!projection.map || projection.map.kind !== 'map') throw new TypeError('projection.map required');
@@ -101,9 +105,19 @@ export function buildWorldRenderCommands(projection, {
   for (const tree of woodcutting?.trees ?? []) {
     if (tree.kind === 'pond') {
       const center = point(tree.position, scale, originOffset);
+      if (tree.id === fishFocusId) {
+        commands.push({ type: 'fillRect', role: 'pond-highlight', sourceId: tree.id,
+          x: center.x - scale / 2, y: center.y - scale / 2, width: scale, height: scale,
+          fillStyle: '#bef2cb' });
+      }
       commands.push({ type: 'fillRect', role: 'pond', sourceId: tree.id,
         x: center.x - scale * 0.47, y: center.y - scale * 0.47, width: scale * 0.94, height: scale * 0.94,
         fillStyle: '#388da5', sprite: 'pond' });
+      for (let i = 0; i < tree.fishStock && i < FISH_SLOTS.length; i++) {
+        const [dx, dy] = FISH_SLOTS[i];
+        commands.push({ type: 'fillCircle', role: 'pond-fish', sourceId: tree.id, sprite: 'pondFish',
+          x: center.x + dx * scale, y: center.y + dy * scale, radius: scale * 0.16, fillStyle: '#b8e4ed' });
+      }
       continue;
     }
     if (tree.kind === 'deer') {
@@ -180,13 +194,12 @@ export function buildWorldRenderCommands(projection, {
   for (const person of sortById(projection.persons)) {
     const personPoint = point(person.position, scale, originOffset);
     const actor = woodcutting?.persons.get(person.id);
-    // Leave the lodge center tappable, including just after construction when
-    // the carrier, builder and hunter can all be parked on the same tile.
+    // Leave the hut center tappable when workers share a tile after construction.
     const role = actor?.role;
-    if (['BUILDER', 'FORESTER', 'HUNTER', 'CARRIER'].includes(role) && projection.buildings.some(building => {
+    if (['BUILDER', 'FORESTER', 'HUNTER', 'FISHER', 'CARRIER'].includes(role) && projection.buildings.some(building => {
       if (building.position.x !== person.position.x || building.position.y !== person.position.y) return false;
       const hut = woodcutting.huts.get(building.id);
-      return hut?.hunting || (role !== 'CARRIER' && (woodcutting.houses.get(building.id)?.ready || hut?.forester));
+      return hut?.hunting || hut?.fishery || (role !== 'CARRIER' && (woodcutting.houses.get(building.id)?.ready || hut?.forester));
     })) {
       personPoint.x += (role === 'BUILDER' ? -0.34 : 0.34) * scale;
       personPoint.y += (role === 'CARRIER' ? -0.30 : 0.30) * scale;

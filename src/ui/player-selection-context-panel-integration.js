@@ -1,3 +1,4 @@
+import { renderFishingGround } from './fish-stock-view.js';
 import { canInviteResident } from '../runtime/first-resident-arrival.js';
 import { professionView, renderProfessionPicker } from './resident-profession-view.js';
 import { projectWoodcuttingView, SPECIALIST_NAMES } from './woodcutting-view.js';
@@ -147,6 +148,7 @@ function buildingProjection(selected, authoritative) {
     definitionId: selected.definitionId ?? null,
     primaryStatus,
     canInviteResident: invitation,
+    fishingGround: hut?.fishingGround,
     wildlife: hut?.wildlife,
     primaryStatusLabel: incoming ? 'Auf dem Weg' : invitation ? 'Einzug möglich'
       : medium && housing?.occupancy ? 'Bewohnt' : hut?.action ?? lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
@@ -189,6 +191,7 @@ function personProjection(selected, authoritative) {
     kind: 'person',
     id: selected.id,
     profession,
+    fishingGround: actor?.role === 'FISHER' ? scene.huts.get(authoritative.domains.units.get(selected.id)?.fishing?.buildingId)?.fishingGround : null,
     wildlife: actor?.role === 'HUNTER' ? scene.huts.get(authoritative.domains.units.get(selected.id)?.hunting?.buildingId)?.wildlife : null,
     title: profession?.label ?? SPECIALIST_NAMES[actor?.role] ?? 'Bewohner',
     definitionId: null,
@@ -269,6 +272,7 @@ function renderPanel(projection, panel) {
   const technical = panel.querySelector('[data-context-technical]');
   const inviteButton = panel.querySelector('[data-context-action="INVITE_RESIDENT"]');
   if (inviteButton) inviteButton.hidden = !selected.canInviteResident;
+  renderFishingGround(panel, selected.fishingGround);
   const wildlife = panel.querySelector('[data-context-wildlife]');
   if (wildlife) {
     const info = selected.wildlife;
@@ -369,6 +373,12 @@ export function createPlayerSelectionContextPanelIntegration({
       : null;
     if (!action) return;
     event.stopPropagation();
+    if (action === 'TOGGLE_FISHING' && projection.selected?.fishingGround) {
+      const { buildingId, paused } = projection.selected.fishingGround;
+      runtime.setFishingPaused(buildingId, !paused);
+      refresh();
+      return;
+    }
     if (action === 'INVITE_RESIDENT' && projection.selected?.canInviteResident) {
       const home = projection.selected.id;
       unreachableHome = runtime.inviteResident(home) ? null : home;

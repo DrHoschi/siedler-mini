@@ -83,6 +83,14 @@ button{touch-action:manipulation}
 .context-panel-details,.context-panel-block,.context-panel-technical{grid-column:1;font-size:.66rem;line-height:1.25}
 .appoint-carrier{grid-column:1/-1;min-height:44px;border:1px solid #77895e;border-radius:8px;background:#344130;color:#fff;font-weight:700}
 .context-panel-details{opacity:.76}
+.fishing-ground:not([hidden]){grid-column:1/-1;display:grid;gap:9px;padding:10px 0 2px;border-top:1px solid #46505a;font-size:.81rem}
+.fishing-ground div{display:flex;justify-content:space-between;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+.fishing-ground span{font-size:.77rem;color:#a8e1da}
+.fishing-ground progress{width:100%;height:6px;border:0;border-radius:4px;overflow:hidden;background:#37464b;accent-color:#83d6cb}
+.fishing-ground progress::-webkit-progress-bar{background:#37464b}
+.fishing-ground progress::-webkit-progress-value{background:#83d6cb}
+.fishing-ground button{min-height:44px;background:#28383e;border:1px solid #57797d;border-radius:10px;color:#dcf6ef;font-size:.9rem;font-weight:700}
+.fishing-ground button[data-paused="true"]{background:#a8e1da;color:#14292b}
 .hunting-ground:not([hidden]){grid-column:1/-1;display:grid;gap:8px;padding:10px 0 2px;border-top:1px solid #46505a;font-size:.78rem;color:#ecedce}
 .herd-counts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 10px;color:#e3e5e3}
 .herd-counts b{font-size:.88rem;color:#fff;margin-left:3px}

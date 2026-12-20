@@ -1,3 +1,5 @@
+import { advanceFishStocks, initializeFishStocks } from './fish-stocks.js';
+import { isAdjacentPond, takeFish } from '../domain/fish-stock.js';
 import { advanceWildlife } from './wildlife.js';
 import { WORKPLACES } from '../domain/construction-sites.js';
 import { BuildingWorkAreaAuthority } from '../domain/building-work-area-authority.js';
@@ -23,6 +25,7 @@ function isFounderSettlement(owners) {
       seedStartingForest(owners.world, owners.map, owners.domains);
       seedStartingOutcrops(owners.world, owners.map, owners.domains);
       seedFishingWater(owners.world, owners.map, owners.domains);
+      initializeFishStocks(owners);
       seedStartingWildlife(owners.world, owners.map, owners.domains);
       for (const [technicalName, label] of [['fish', 'Fisch'], ['meat', 'Fleisch']]) {
         if (!owners.resourceState.definitionIds().some(id => owners.resourceState.getDefinition(id).technicalName === technicalName)) {
@@ -95,8 +98,7 @@ function chooseTarget(owners, hut, worker, area, blocked, site) {
   for (const source of sources) {
     // The fisher casts from the bank at the hut, facing the adjacent pond.
     const fishing = site.building === 'FISHER';
-    if (fishing && Math.abs(Math.floor(hut.position.x) - Math.floor(source.position.x))
-      + Math.abs(Math.floor(hut.position.y) - Math.floor(source.position.y)) !== 1) continue;
+    if (fishing && (!isAdjacentPond(hut, source) || source.fishStock <= 0)) continue;
     const hutCenter = { x: Math.floor(hut.position.x) + 0.5, y: Math.floor(hut.position.y) + 0.5 };
     const destination = fishing ? {
       x: hutCenter.x + 0.45 * (source.position.x - hutCenter.x),
@@ -113,6 +115,11 @@ function chooseTarget(owners, hut, worker, area, blocked, site) {
 function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
   const area = workArea(owners, hut);
   const work = worker[site.activity];
+  const fishing = site.building === 'FISHER';
+  if (fishing && hut.fishingPaused && work?.phase !== 'RETURNING') {
+    if (work?.phase !== 'IDLE') writeActivity(site, owners, worker, idle(hut.id, site));
+    return owners;
+  }
   if (!work || work.phase === 'IDLE') {
     const target = chooseTarget(owners, hut, worker, area, blocked, site);
     if (target || !work) writeActivity(site, owners, worker, target ?? idle(hut.id, site));
@@ -121,7 +128,8 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
   const source = owners.world.get(work[site.target]);
   const returning = work.phase === 'RETURNING';
   if (!source || (!returning && (source.state !== site.available || !area.valid
-    || (site.building !== 'FISHER' && distance(source.position, { x: area.cx, y: area.cy }) > area.radius)))) {
+    || (fishing && (!isAdjacentPond(hut, source) || source.fishStock <= 0))
+    || (!fishing && distance(source.position, { x: area.cx, y: area.cy }) > area.radius)))) {
     writeActivity(site, owners, worker, idle(hut.id, site));
     return owners;
   }
@@ -130,7 +138,9 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
     if (elapsedMs < site.workMs) {
       writeActivity(site, owners, worker, { ...work, elapsedMs });
     } else {
+      const now = fishing ? owners.map.map().metadata.fishTimeMs ?? 0 : 0;
       owners.world.update(source.id, draft => {
+        if (fishing) takeFish(draft, now);
         draft.state = site.exhausted;
         draft[site.harvestedBy] = worker.id;
         draft.sourceBuildingId = hut.id;
@@ -152,7 +162,7 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
     const next = settleExtractedResource(owners, { buildingId: hut.id, sourceId: source.id, resourceTypeId }, site);
     if (site.building === 'FISHER') owners.world.update(source.id, draft => {
       draft.catches++;
-      draft.state = site.available;
+      draft.state = draft.fishStock > 0 ? site.available : 'EMPTY';
       delete draft.caughtBy;
       delete draft.sourceBuildingId;
     });
@@ -168,6 +178,7 @@ export function advanceWoodcutters(composition, dtMs) {
   if (!isFounderSettlement(owners)) return composition;
   const buildings = Object.values(owners.domains.buildings.snapshot().items).filter(b => b.lifecycle?.state === 'EXISTS');
   advanceWildlife(owners, buildings, dtMs);
+  advanceFishStocks(owners, dtMs);
   const huts = buildings.filter(b => WORKPLACES[b.identity?.definitionId]);
   if (!huts.length) return composition;
   const blocked = new Set(buildings.map(b => key(b.position)));

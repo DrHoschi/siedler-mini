@@ -1,3 +1,4 @@
+import { FISH_STOCK, fishTime } from '../domain/fish-stock.js';
 import { deerStage, wildlifeTime } from '../domain/wildlife.js';
 import { FORESTER, treeStage } from '../domain/forester.js';
 import { FORESTRY, QUARRY, FISHERY, HUNTING } from '../domain/extraction-sites.js';
@@ -569,7 +570,35 @@ function validateExtraction(snapshot, collector, site) {
     collector.add('INVALID_WILDLIFE_TIME', 'world.state.entities.' + snapshot.map?.mapId + '.metadata.wildlifeMs');
   }
 
+  const pondTime = fishTime(entities, snapshot.map?.mapId);
+  if (site === FISHERY) {
+    if (!Number.isFinite(pondTime) || pondTime < 0) {
+      collector.add('INVALID_FISH_TIME', 'world.state.entities.' + snapshot.map?.mapId + '.metadata.fishTimeMs');
+    }
+    for (const hut of Object.values(buildings)) {
+      if (hut?.identity?.definitionId === site.building && hut.fishingPaused !== undefined && typeof hut.fishingPaused !== 'boolean') {
+        collector.add('INVALID_FISHING_PAUSE', 'domains.buildings.state.items.' + hut.id + '.fishingPaused');
+      }
+    }
+  }
+
   for (const tree of Object.values(entities).filter(entity => entity?.kind === site.sourceKind)) {
+    if (site === FISHERY) {
+      const { state, fishStock, nextFishAtMs, catches } = tree;
+      const legacy = fishStock === undefined;
+      const validStock = legacy || (Number.isInteger(fishStock) && fishStock >= 0 && fishStock <= FISH_STOCK.capacity);
+      const validClock = legacy || fishStock === FISH_STOCK.capacity ? nextFishAtMs === undefined
+        : Number.isFinite(nextFishAtMs) && nextFishAtMs > pondTime && nextFishAtMs <= pondTime + FISH_STOCK.intervalMs;
+      const validState = state === site.exhausted || state === (fishStock === 0 ? 'EMPTY' : site.available);
+      const pending = units[tree.caughtBy]?.fishing;
+      const validClaim = state === site.exhausted
+        ? pending?.phase === 'RETURNING' && pending.pondId === tree.id && pending.buildingId === tree.sourceBuildingId
+        : tree.caughtBy === undefined && tree.sourceBuildingId === undefined;
+      if (!onMap(tree.position) || !Number.isSafeInteger(catches) || catches < 0 || !validStock || !validClock || !validState || !validClaim) {
+        collector.add('INVALID_POND', 'world.state.entities.' + tree.id);
+      }
+      continue;
+    }
     if (site === HUNTING) {
       const { state, bornAtMs, vacantAtMs, habitat } = tree;
       const validTime = time => Number.isFinite(time) && time >= 0 && time <= now;

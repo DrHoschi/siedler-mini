@@ -1,3 +1,5 @@
+import { projectFishingGround } from './fish-stock-view.js';
+import { fishStockOf } from '../domain/fish-stock.js';
 import { projectHuntingGround } from './wildlife-view.js';
 import { isLivingDeer } from '../domain/wildlife.js';
 import { RESIDENTIAL_SITES } from '../domain/residential-sites.js';
@@ -74,7 +76,8 @@ export function projectWoodcuttingView(owners) {
   const units = Object.values(owners.domains.units.snapshot().items);
   if (!units.some(unit => unit.residentOrigin === 'NEW_GAME_FOUNDER')) return null;
   const entities = owners.world.snapshot().entities;
-  const trees = Object.values(entities).filter(entity => entity.kind === 'tree' || entity.kind === 'outcrop' || entity.kind === 'pond' || isLivingDeer(entity));
+  const trees = Object.values(entities).filter(entity => entity.kind === 'tree' || entity.kind === 'outcrop' || entity.kind === 'pond' || isLivingDeer(entity))
+    .map(entity => entity.kind === 'pond' && entity.fishStock === undefined ? { ...entity, fishStock: fishStockOf(entity) } : entity);
   const transport = projectTransport(owners);
   const persons = new Map(units.map(unit => {
     const role = owners.workforceProfiles.find(profile => profile.personId === unit.id)?.specialization;
@@ -107,7 +110,8 @@ export function projectWoodcuttingView(owners) {
     const progress = owners.constructionProgress.find(row => row.buildingId === id);
     const ready = progress?.state === 'COMPLETED';
     const quantity = owners.buildingStocks.find(stock => stock.resourceTypeId === resourceId && stock.buildingId === id)?.quantity ?? 0;
-    const work = units.find(unit => unit[activity]?.buildingId === id)?.[activity];
+    const specialist = units.find(unit => unit[activity]?.buildingId === id);
+    const work = specialist?.[activity];
     const shipment = transport.shipments.get(id);
     const stored = Math.max(0, quantity - (shipment?.carrying ? shipment.amount : 0));
     let action;
@@ -138,7 +142,12 @@ export function projectWoodcuttingView(owners) {
     if (wildlife && !wildlife.adults && (wildlife.fawns || wildlife.young) && work?.phase === 'IDLE' && !shipment && !stored) {
       action = 'Jäger wartet auf ausgewachsenes Wild';
     }
-    huts.set(id, { id, ready, forester, growth, wildlife, quarry: site.building === 'QUARRY', fishery: site.building === 'FISHER', hunting: site.building === 'HUNTER', name, goods, worker, staffed: Boolean(work), action, stored, delivered: transport.deposits.get(id) ?? 0 });
+    const fishingGround = ready && site.building === 'FISHER' ? projectFishingGround(owners, building, work, entities, units) : null;
+    if (fishingGround?.status) {
+      action = fishingGround.status;
+      if (specialist) persons.get(specialist.id).action = action;
+    }
+    huts.set(id, { id, ready, forester, growth, wildlife, fishingGround, quarry: site.building === 'QUARRY', fishery: site.building === 'FISHER', hunting: site.building === 'HUNTER', name, goods, worker, staffed: Boolean(work), action, stored, delivered: transport.deposits.get(id) ?? 0 });
   }
   const delivered = [...huts.values()].filter(hut => hut.hunting).reduce((sum, hut) => sum + hut.delivered, 0);
   const population = owners.populationProjection;
@@ -163,6 +172,7 @@ export function renderWoodcuttingProgress(view, root = document) {
   const hut = Array.from(view.huts.values()).filter(site => site.hunting).at(-1);
   const house = Array.from(view.houses.values()).at(-1);
   const forest = Array.from(view.huts.values()).filter(site => site.forester).at(-1);
+  const fishery = Array.from(view.huts.values()).filter(site => site.fishery).at(-1);
   let headline, detail;
   if (view.incoming) {
     headline = view.movedIn ? 'Der achte Siedler ist unterwegs' : 'Ein Siedler zieht zu';
@@ -189,6 +199,9 @@ export function renderWoodcuttingProgress(view, root = document) {
       headline = 'Zweiter Träger im Einsatz';
       if (view.carryingFish) detail = 'Bringt einen Fisch ins Rathaus';
     } else headline = view.movedIn ? 'Der siebte Siedler ist eingezogen' : house.name + ' fertig';
+  } else if (fishery && !hut) {
+    headline = fishery.fishingGround?.label ?? 'Fischerhütte im Bau';
+    detail = fishery.action;
   } else {
     headline = view.delivered ? `${view.delivered} Fleisch im Rathaus angekommen` : hut ? 'Erste Fleischlieferung' : 'Kleines Wohnhaus bauen';
     detail = hut?.action ?? 'Unter „Bauen“ das kleine Wohnhaus wählen.';

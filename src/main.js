@@ -1,3 +1,4 @@
+import { changeFishingPause } from './runtime/fish-stocks.js';
 import { assignProfession, finishProfessionChanges } from './runtime/resident-profession.js';
 import { appointResidentCarrier } from './runtime/appoint-resident-carrier.js';
 import { advanceResidentArrival, inviteResident } from './runtime/first-resident-arrival.js';
@@ -35,11 +36,13 @@ function renderCurrentWorld() {
   const projection = projectVisibleRuntimeState({map: owners.map, domains: owners.domains});
   const woodcutting = projectWoodcuttingView(owners);
   const selected = window.IM14DWorldSelectionContext?.getContext?.()?.selected;
+  const fisheryId = selected?.kind === 'person' ? owners.domains.units.get(selected.id)?.fishing?.buildingId : selected?.id;
+  const fishFocusId = woodcutting?.huts.get(fisheryId)?.fishingGround?.focusId;
   const lodgeId = selected?.kind === 'person' ? owners.domains.units.get(selected.id)?.hunting?.buildingId : selected?.id;
   const wildlifeFocusId = woodcutting?.huts.get(lodgeId)?.wildlife?.focusId;
   const offset = Object.freeze({x: 0, y: 0});
   const commands = renderProjectedWorldWithCameraToCanvas(ctx, projection, cameraState, {
-    cellPixels, offset, woodcutting, wildlifeFocusId,
+    cellPixels, offset, woodcutting, wildlifeFocusId, fishFocusId,
     buildingSize: Math.max(14, Math.round(cellPixels * .58)),
     personRadius: Math.max(4, Math.round(cellPixels * .16)),
   });
@@ -67,12 +70,17 @@ let im37ProductionLogisticsLoop=null;const initialOwners=currentAuthoritative(),
   resetCamera:resetCameraState,
   clearSelection:()=>window.IM14DWorldSelectionContext?.clear(),
 });async function saveToBrowserStorage(){return im20eLifecycle.save();}function continueFromBrowserStorage(){const result=im20eLifecycle.continueFromStorage();if(result.status==='CONTINUED'){renderCurrentWorld();renderPlayerPopulationHousingGoldProjection(currentPlayerPopulationHousingGoldProjection());}return result;}if(testEl){const playerEconomy=currentPlayerPopulationHousingGoldProjection();testEl.textContent=`Kleines Wohnhaus · TESTBUILD 1 · Population ${playerEconomy.population.count} · Housing ${playerEconomy.housing.occupancy}/${playerEconomy.housing.capacity} · Gold ${playerEconomy.gold.balance}`;testEl.dataset.pass='pending';}
+function setFishingPaused(buildingId, paused) {
+  if (runtime.state !== 'RUNNING' || !changeFishingPause(currentAuthoritative(), buildingId, paused)) return false;
+  renderCurrentWorld();
+  return true;
+}
 function setProfession(personId, role) {
   const result = assignProfession(currentComposition(), personId, role);
   if (result.composition !== currentComposition()) installActiveRuntimeComposition(result.composition);
   return result.status;
 }
-window.CleanRuntime=Object.freeze({setProfession,config:RuntimeConfig,runtime,get world(){return currentAuthoritative().world;},get map(){return currentAuthoritative().map;},get domains(){return currentAuthoritative().domains;},get housingPopulation(){return currentAuthoritative().housingPopulation;},get residentHousingAssignment(){return currentAuthoritative().residentHousingAssignment;},get populationProjection(){return currentPopulationProjection();},get goldFlowAdmission(){return currentGoldFlowAdmission();},get goldEconomy(){return currentAuthoritative().goldEconomy;},get goldSettlement(){return currentGoldSettlement();},get goldSettlementIds(){return currentAuthoritative().goldSettlementIds;},get playerPopulationHousingGoldProjection(){return currentPlayerPopulationHousingGoldProjection();},get pathClassification(){return currentAuthoritative().pathClassification;},get pathClassificationEntries(){return currentAuthoritative().pathClassificationEntries;},get traversability(){return currentAuthoritative().traversability;},get reachabilityEvidence(){return currentAuthoritative().reachabilityEvidence;},get personNavigationValidation(){return currentAuthoritative().personNavigationValidation;},get carrierMovementEvidence(){return currentAuthoritative().carrierMovementEvidence;},get carrierNavigationValidation(){return currentAuthoritative().carrierNavigationValidation;},get runtimeNavigationValidations(){return currentAuthoritative().runtimeNavigationValidations;},renderCurrentWorld,panCameraBy,zoomCameraAt,cameraControlLimits:DEFAULT_CAMERA_CONTROL_LIMITS,cameraInputOwner:'IM-14E-UNIFIED-WORLD-INPUT',inviteResident:buildingId=>inviteResident(currentAuthoritative(),buildingId),appointCarrier:personId=>installActiveRuntimeComposition(appointResidentCarrier(currentComposition(),personId)),installActiveRuntimeComposition,getActiveRuntimeComposition:()=>currentComposition(),resetBaselineMiniworld,installDiagnosticOverlayRenderer,getCameraState:()=>cameraState,resetCameraState,saveToBrowserStorage,continueFromBrowserStorage,im20eLifecycle,im21fNewGameLifecycle,browserSaveGameStorage:browserStorage,im31ProductionProgression,im37ProductionLogisticsLoop,im24ProductionSupply,im26ProductionCycleExecution,im28ProductionOutputAvailability,im29ProductionReEvaluation,im22Economy:Object.freeze({installOneShotProductionCycle:options=>RuntimeEconomyExecutionIntegration.installOneShotProductionCycle({runtime,getComposition:()=>currentComposition(),publishComposition:publishProductionComposition,...options})})});renderPlayerPopulationHousingGoldProjection(currentPlayerPopulationHousingGoldProjection());
+window.CleanRuntime=Object.freeze({setProfession,setFishingPaused,config:RuntimeConfig,runtime,get world(){return currentAuthoritative().world;},get map(){return currentAuthoritative().map;},get domains(){return currentAuthoritative().domains;},get housingPopulation(){return currentAuthoritative().housingPopulation;},get residentHousingAssignment(){return currentAuthoritative().residentHousingAssignment;},get populationProjection(){return currentPopulationProjection();},get goldFlowAdmission(){return currentGoldFlowAdmission();},get goldEconomy(){return currentAuthoritative().goldEconomy;},get goldSettlement(){return currentGoldSettlement();},get goldSettlementIds(){return currentAuthoritative().goldSettlementIds;},get playerPopulationHousingGoldProjection(){return currentPlayerPopulationHousingGoldProjection();},get pathClassification(){return currentAuthoritative().pathClassification;},get pathClassificationEntries(){return currentAuthoritative().pathClassificationEntries;},get traversability(){return currentAuthoritative().traversability;},get reachabilityEvidence(){return currentAuthoritative().reachabilityEvidence;},get personNavigationValidation(){return currentAuthoritative().personNavigationValidation;},get carrierMovementEvidence(){return currentAuthoritative().carrierMovementEvidence;},get carrierNavigationValidation(){return currentAuthoritative().carrierNavigationValidation;},get runtimeNavigationValidations(){return currentAuthoritative().runtimeNavigationValidations;},renderCurrentWorld,panCameraBy,zoomCameraAt,cameraControlLimits:DEFAULT_CAMERA_CONTROL_LIMITS,cameraInputOwner:'IM-14E-UNIFIED-WORLD-INPUT',inviteResident:buildingId=>inviteResident(currentAuthoritative(),buildingId),appointCarrier:personId=>installActiveRuntimeComposition(appointResidentCarrier(currentComposition(),personId)),installActiveRuntimeComposition,getActiveRuntimeComposition:()=>currentComposition(),resetBaselineMiniworld,installDiagnosticOverlayRenderer,getCameraState:()=>cameraState,resetCameraState,saveToBrowserStorage,continueFromBrowserStorage,im20eLifecycle,im21fNewGameLifecycle,browserSaveGameStorage:browserStorage,im31ProductionProgression,im37ProductionLogisticsLoop,im24ProductionSupply,im26ProductionCycleExecution,im28ProductionOutputAvailability,im29ProductionReEvaluation,im22Economy:Object.freeze({installOneShotProductionCycle:options=>RuntimeEconomyExecutionIntegration.installOneShotProductionCycle({runtime,getComposition:()=>currentComposition(),publishComposition:publishProductionComposition,...options})})});renderPlayerPopulationHousingGoldProjection(currentPlayerPopulationHousingGoldProjection());
 // Construction and forestry run on the same clock as transport. Menu pause and
 // authoritative Save/Continue boundaries therefore cover every stage of a delivery.
 runtime.scheduler.register({
@@ -88,13 +96,13 @@ runtime.scheduler.onCompletedStep(() => {
   if (runtime.state === 'RUNNING') renderCurrentWorld();
 });
 
-document.title = 'Neue Siedler – Wildnachwuchs';
+document.title = 'Neue Siedler – Fischbestände';
 const verificationTitle = document.querySelector('.verification-card h1');
 if (verificationTitle) verificationTitle.textContent = document.title;
 const verificationText = document.querySelector('.verification-card p');
-if (verificationText) verificationText.textContent = 'Wildnachwuchs · Kitze und Jungtiere sind geschützt';
+if (verificationText) verificationText.textContent = 'Fischbestände · Nachwuchs im Gewässer';
 const surfaceNote = document.querySelector('.surface-note');
-if (surfaceNote) surfaceNote.textContent = 'Wildnachwuchs · Testversion';
+if (surfaceNote) surfaceNote.textContent = 'Fischbestände · Testversion';
 void import('./ui/player-placement-confirm-cancel-interaction.js?v=im17-whole-1');void import('./ui/player-building-selection-placement-activation.js?v=im17-whole-1');void import('./ui/authoritative-construction-result-player-ui-projection.js?v=im17-whole-1');void import('./domain/player-construction-runtime-admission-contract.js?v=im17-whole-1');void import('./domain/economic-construction-requirement-contract.js?v=im17-whole-1');void import('./domain/player-placement-construction-initialization-integration.js?v=im17-whole-1');void import('./domain/construction-demand-existing-logistics-integration.js?v=im17-whole-1');void import('./domain/delivered-material-construction-progress-settlement.js?v=im17-whole-1');void import('./domain/construction-completion-integration.js?v=im17-whole-1');void import('./ui/player-construction-state-projection.js?v=im17-whole-1');void import('./im17-whole-block-runtime-evidence.js?v=im20c-verification-ownership-3');void import('./domain/operational-building-admission-contract.js?v=im18a-1');void import('./domain/operational-building-workforce-requirement-eligibility-contract.js?v=im18b-1');void import('./domain/operational-building-workforce-assignment-integration.js?v=im18c-1');void import('./domain/operational-building-production-recipe-integration.js?v=im18d-1');void import('./domain/operational-production-execution.js?v=im18e-1');void import('./domain/input-consumption-output-settlement.js?v=im18f-1');void import('./ui/player-operational-state-projection.js?v=im18g-1');
 void import('./domain/residential-building-admission-contract.js?v=im19a-1');
 void import('./domain/residential-housing-capacity-occupancy-integration.js?v=im19b-1');

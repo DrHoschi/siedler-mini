@@ -17,7 +17,13 @@ function drawSpriteDetail(ctx, name, x, y, size) {
   ctx.save();
   ctx.translate(x - size / 2, y - size / 2);
   ctx.scale(size / 32, size / 32);
-  if (name === 'sapling') {
+  if (name === 'pondFish') {
+    // The forked tail and bright flank remain distinct at about 13 px across.
+    shape(ctx, '#17445c', 'M0 12L8 16Q12 11 17 10L20 6L23 9Q29 9 32 13Q28 21 20 21L15 25L14 22L9 21L2 27L3 20Z');
+    shape(ctx, '#87c2d5', 'M2 15L9 18Q14 12 21 11Q28 10 30 13Q24 21 10 19L4 24L5 19Z');
+    shape(ctx, '#d6f1ed', 'M9 18Q20 11 30 13Q24 21 9 18');
+    shape(ctx, '#133b4d', 'M24 12H27V15H24Z');
+  } else if (name === 'sapling') {
     shape(ctx, '#543a24', 'M3 28L9 23L21 23L29 28L23 31H9Z');
     shape(ctx, '#ba8044', 'M5 27L10 23H21L25 26L14 28Z');
     shape(ctx, '#d6be61', 'M14 26V13L19 9L17 16V26Z');
@@ -58,7 +64,7 @@ function drawSpriteDetail(ctx, name, x, y, size) {
 
 export function drawSettlementSprite(ctx, name, x, y, size) {
   if (typeof Image === 'undefined' || typeof ctx.drawImage !== 'function') return false;
-  if (name === 'sapling') {
+  if (name === 'sapling' || name === 'pondFish') {
     drawSpriteDetail(ctx, name, x, y, size);
     return true;
   }
