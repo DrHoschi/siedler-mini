@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#171b20">
   <meta name="robots" content="noindex,nofollow">
-  <title>Neue Siedler – Fleisch und Fell</title>
+  <title>Neue Siedler – Steinvorkommen</title>
   <link rel="stylesheet" href="src/ui/app.css?v=jagd-1">
 </head>
 <body>
@@ -38,7 +38,7 @@
       <div class="player-system-card">
         <span class="player-system-kicker">Neue Siedler</span>
         <h1>Siedlung beginnen</h1>
-        <p>Ein ausgewachsenes Reh liefert 1 Fleisch und 1 Fell. Tippe auf die Jägerhütte und verfolge beide Lieferungen bis ins Rathaus.</p>
+        <p>Jeder Felsen enthält 5 Steine. Tippe auf den Steinbruch und beobachte, wie der markierte Felsen kleiner wird. Ist er leer, wechselt der Arbeiter zum nächsten Felsen im Arbeitsbereich.</p>
         <div class="player-system-actions">
           <button type="button" data-system-action="NEW_GAME">Neues Spiel</button>
           <button type="button" data-system-action="CONTINUE">Weiterspielen</button>
@@ -69,6 +69,7 @@
         <p>Tippe Gebäude oder Bewohner an, um Details zu sehen. Unter „Bauen“ wählst du ein Gebäude und anschließend den Zielort in der Welt. Die Siedlungsübersicht zeigt Bevölkerung, Wohnraum und Gold.</p>
         <p>Der siebte Siedler zieht von selbst ins kleine Wohnhaus ein. Baue ein mittleres Wohnhaus mit 4 Holz und 2 Stein. Dort kannst du den achten Siedler einladen. Er zählt ab seiner Ankunft.</p>
         <p>Unter „Siedlung“ kannst du die Zugezogenen auswählen. Jede Hütte hat einen Arbeitsplatz. Bei einem Berufswechsel beendet der Siedler zuerst seinen Auftrag.</p>
+        <p>Der Steinbruch kostet 1 Holz und 1 Stein. Wähle mit ◎ einen Arbeitsbereich mit mehreren Felsen. Jeder Abbau bringt 1 Stein. Der Arbeiter bringt ihn zum Steinbruch, der Träger ins Rathaus. Erschöpfte Felsen bleiben leer.</p>
         <p>Die Fischerhütte kostet 2 Holz und braucht ein direkt benachbartes Wasserfeld. Jedes Feld fasst 4 Fische. Alle 12 Spielsekunden wächst ein Fisch nach, bis das Feld voll ist. Bei leerem Bestand wartet der Fischer und angelt von selbst weiter.</p>
         <p>Tippe auf die Hütte oder den Fischer und wähle „Fang pausieren“, um das Gewässer zu schonen. Der Träger liefert bereits gefangene Fische weiter ins Rathaus. Mit „Weiterfischen“ beendest du die Pause.</p>
         <p>Die Jägerhütte kostet 3 Holz und 1 Stein. Über ◎ stellst du den Arbeitsbereich ein. Der Jäger bringt pro ausgewachsenem Reh 1 Fleisch und 1 Fell zur Hütte. Der Rathausbestand steigt für jede Ware erst, wenn der Träger sie dort abliefert.</p>
@@ -125,6 +126,11 @@
             <button type="button" data-context-action="SET_PROFESSION" data-profession="GENERAL_RESIDENT"></button>
           </div>
         </details>
+        <div class="stone-deposit" data-context-quarry hidden>
+          <strong></strong>
+          <div data-stone-steps aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <span></span>
+        </div>
         <div class="fishing-ground" data-context-fishery hidden>
           <div><strong></strong><span></span></div>
           <progress aria-label="Zeit bis zum nächsten Fisch" max="1"></progress>

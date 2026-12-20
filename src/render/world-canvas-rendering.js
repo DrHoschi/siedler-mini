@@ -1,4 +1,5 @@
 import { drawSettlementSprite } from './settlement-sprites.js';
+import { stoneStockOf } from '../domain/stone-deposit.js';
 
 function deepFreeze(value) {
   if (value == null || typeof value !== 'object' || Object.isFrozen(value)) return value;
@@ -55,7 +56,8 @@ export function buildWorldRenderCommands(projection, {
   palette = DEFAULT_PALETTE,
   woodcutting = null,
   wildlifeFocusId = null,
-  fishFocusId = null
+  fishFocusId = null,
+  stoneFocusId = null
 } = {}) {
   if (!projection || typeof projection !== 'object') throw new TypeError('projection required');
   if (!projection.map || projection.map.kind !== 'map') throw new TypeError('projection.map required');
@@ -149,12 +151,28 @@ export function buildWorldRenderCommands(projection, {
       });
       continue;
     }
-    const rock = tree.kind === 'outcrop';
+    if (tree.kind === 'outcrop') {
+      const center = point(tree.position, scale, originOffset);
+      const stock = stoneStockOf(tree);
+      // The bottom edge stays fixed through all five cuts, including the final rubble.
+      const radius = scale * (stock ? 0.11 + 0.06 * stock : 0.14);
+      if (tree.id === stoneFocusId) {
+        commands.push({ type: 'fillRect', role: 'outcrop-highlight', sourceId: tree.id,
+          x: center.x - scale / 2, y: center.y - scale / 2, width: scale, height: scale,
+          fillStyle: '#ffdc93' });
+        commands.push({ type: 'fillRect', role: 'outcrop-ground',
+          x: center.x - scale * 0.46, y: center.y - scale * 0.46, width: scale * 0.92, height: scale * 0.92,
+          fillStyle: '#49583c' });
+      }
+      commands.push({ type: 'fillCircle', role: 'outcrop', sourceId: tree.id, sprite: stock ? 'rock' : 'rubble',
+        x: center.x, y: center.y + 0.41 * scale - radius, radius, fillStyle: stock ? '#938e84' : '#655e4d' });
+      continue;
+    }
     const standing = tree.state === 'STANDING' || tree.state === 'AVAILABLE';
     commands.push({
-      type: 'fillCircle', role: rock ? 'outcrop' : 'tree', sourceId: tree.id, sprite: rock ? 'rock' : standing ? 'tree' : 'stump',
+      type: 'fillCircle', role: 'tree', sourceId: tree.id, sprite: standing ? 'tree' : 'stump',
       ...point(tree.position, scale, originOffset), radius: scale * (standing ? 0.41 : 0.19),
-      fillStyle: rock ? '#938e84' : standing ? '#4e873e' : '#a07b4c',
+      fillStyle: standing ? '#4e873e' : '#a07b4c',
     });
   }
 
@@ -189,7 +207,8 @@ export function buildWorldRenderCommands(projection, {
     } else if (hut?.ready && hut.stored > 0) {
       commands.push({
         type: 'fillCircle', role: 'stockpile', sprite: hut.fishery ? 'fish' : hut.quarry ? 'stone' : 'logs', sourceId: building.id,
-        x: buildingPoint.x + size * 0.34, y: buildingPoint.y + size * 0.31,
+        x: buildingPoint.x + size * (hut.quarry ? -0.32 : 0.34),
+        y: buildingPoint.y + size * (hut.quarry ? -0.29 : 0.31),
         radius: scale * 0.19, fillStyle: '#bb8d53',
       });
     }
@@ -205,13 +224,20 @@ export function buildWorldRenderCommands(projection, {
     const actor = woodcutting?.persons.get(person.id);
     // Leave the hut center tappable when workers share a tile after construction.
     const role = actor?.role;
-    if (['BUILDER', 'FORESTER', 'HUNTER', 'FISHER', 'CARRIER'].includes(role) && projection.buildings.some(building => {
+    if (['BUILDER', 'FORESTER', 'HUNTER', 'FISHER', 'CARRIER', 'QUARRY_WORKER'].includes(role) && projection.buildings.some(building => {
       if (building.position.x !== person.position.x || building.position.y !== person.position.y) return false;
       const hut = woodcutting.huts.get(building.id);
+      if (hut?.quarry) return ['BUILDER', 'CARRIER', 'QUARRY_WORKER'].includes(role);
+      if (role === 'QUARRY_WORKER') return false;
       return hut?.hunting || hut?.fishery || (role !== 'CARRIER' && (woodcutting.houses.get(building.id)?.ready || hut?.forester));
     })) {
       personPoint.x += (role === 'BUILDER' ? -0.34 : 0.34) * scale;
       personPoint.y += (role === 'CARRIER' ? -0.30 : 0.30) * scale;
+    } else if (role === 'QUARRY_WORKER' && (actor.phase === 'MINING' || actor.phase === 'RETURNING')
+      && woodcutting.trees.some(rock => rock.kind === 'outcrop' && rock.position.x === person.position.x && rock.position.y === person.position.y)) {
+      // Work beside the rock so its changing silhouette stays visible.
+      personPoint.x -= 0.32 * scale;
+      personPoint.y -= 0.23 * scale;
     }
     commands.push({
       type: 'fillCircle',

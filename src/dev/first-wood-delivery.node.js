@@ -93,9 +93,11 @@ try {
   await reload(4);
   assert.equal(miner().quarrying.outcropId, source);
   advanceUntil(() => miner().quarrying?.phase === 'RETURNING', 'mined stone en route to quarry');
-  assert.equal(owners().world.get(source).state, 'EXHAUSTED');
+  assert.equal(owners().world.get(source).state, 'MINED');
+  assert.equal(owners().world.get(source).stoneStock, 4);
   assert.equal(stones(quarry), 0);
   advanceUntil(() => stones(quarry) === 1, 'stone deposited at quarry');
+  assert.equal(owners().world.get(source).state, 'AVAILABLE');
   assert.equal(stones(hqId), 19);
   const stoneInTransit = () => owners().transportExecutions.find(execution => {
     const job = game.domains.jobs.get(execution.jobId);

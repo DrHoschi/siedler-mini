@@ -1,3 +1,4 @@
+import { projectStoneDeposit } from './stone-deposit-view.js';
 import { projectFishingGround } from './fish-stock-view.js';
 import { fishStockOf } from '../domain/fish-stock.js';
 import { projectHuntingGround } from './wildlife-view.js';
@@ -167,12 +168,16 @@ export function projectWoodcuttingView(owners) {
     if (wildlife && !wildlife.adults && (wildlife.fawns || wildlife.young) && work?.phase === 'IDLE' && !carrying && !collecting && !stored && !pelt?.stored) {
       action = 'Jäger wartet auf ausgewachsenes Wild';
     }
+    const stoneDeposit = ready && site.building === 'QUARRY' ? projectStoneDeposit(owners, building, work, trees) : null;
+    if (stoneDeposit && work?.phase === 'IDLE' && !stoneDeposit.total && !carrying && !collecting && !stored) {
+      action = 'Steinbruch wartet auf ein neues Vorkommen';
+    }
     const fishingGround = ready && site.building === 'FISHER' ? projectFishingGround(owners, building, work, entities, units) : null;
     if (fishingGround?.status) {
       action = fishingGround.status;
       if (specialist) persons.get(specialist.id).action = action;
     }
-    huts.set(id, { id, ready, forester, growth, wildlife, fishingGround, quarry: site.building === 'QUARRY', fishery: site.building === 'FISHER', hunting,
+    huts.set(id, { id, ready, forester, growth, wildlife, fishingGround, stoneDeposit, quarry: site.building === 'QUARRY', fishery: site.building === 'FISHER', hunting,
       name, goods, worker, staffed: Boolean(work), action, stored, delivered, huntingGoods, peltStored: pelt?.stored ?? 0 });
   }
   const lodges = [...huts.values()].filter(hut => hut.hunting);
@@ -200,6 +205,7 @@ export function renderWoodcuttingProgress(view, root = document) {
   const hut = Array.from(view.huts.values()).filter(site => site.hunting).at(-1);
   const house = Array.from(view.houses.values()).at(-1);
   const forest = Array.from(view.huts.values()).filter(site => site.forester).at(-1);
+  const quarry = Array.from(view.huts.values()).filter(site => site.quarry).at(-1);
   const fishery = Array.from(view.huts.values()).filter(site => site.fishery).at(-1);
   let headline, detail;
   if (view.incoming) {
@@ -227,6 +233,9 @@ export function renderWoodcuttingProgress(view, root = document) {
       headline = 'Zweiter Träger im Einsatz';
       if (view.carryingFish) detail = 'Bringt einen Fisch ins Rathaus';
     } else headline = view.movedIn ? 'Der siebte Siedler ist eingezogen' : house.name + ' fertig';
+  } else if (quarry && !fishery && !hut) {
+    headline = quarry.stoneDeposit?.label ?? 'Steinbruch im Bau';
+    detail = quarry.stoneDeposit?.total === 0 ? 'Arbeitsbereich mit ◎ verschieben' : quarry.action;
   } else if (fishery && !hut) {
     headline = fishery.fishingGround?.label ?? 'Fischerhütte im Bau';
     detail = fishery.action;

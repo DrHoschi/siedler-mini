@@ -1,3 +1,5 @@
+import { stoneStockOf } from './stone-deposit.js';
+
 // Field names for forestry retain the V2 wood-delivery save format.
 export const FORESTRY = Object.freeze({
   building: 'WOODCUTTER', worker: 'LUMBERJACK', capability: 'CAN_LUMBERJACK',
@@ -30,5 +32,10 @@ export const HUNTING = Object.freeze({
   outbound: 'TO_GAME', extracting: 'HUNTING', workMs: 3000, receipt: 'hunt-deer:',
   construction: 'HUNTER_CONSTRUCTION', cost: Object.freeze({ wood: 3, stone: 1 }),
 });
+
+// A partly mined rock remains occupied until this worker deposits the stone.
+export function extractionState(site, source) {
+  return site === QUARRY && stoneStockOf(source) > 0 ? 'MINED' : site.exhausted;
+}
 
 export const EXTRACTION_SITES = Object.freeze({ WOODCUTTER: FORESTRY, QUARRY, FISHER: FISHERY, HUNTER: HUNTING });

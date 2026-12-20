@@ -12,17 +12,24 @@ const iconImages = new Map();
 // Small, high-contrast shapes stay legible on a 40 px mobile map cell.
 // Paths use the same local 32-unit square for each sprite at every zoom.
 const paths = new Map();
-function shape(ctx, color, outline) {
+function spritePath(outline) {
   if (!paths.has(outline)) paths.set(outline, new Path2D(outline));
+  return paths.get(outline);
+}
+function shape(ctx, color, outline) {
   ctx.fillStyle = color;
-  ctx.fill(paths.get(outline));
+  ctx.fill(spritePath(outline));
 }
 
 function drawSpriteDetail(ctx, name, x, y, size) {
   ctx.save();
   ctx.translate(x - size / 2, y - size / 2);
   ctx.scale(size / 32, size / 32);
-  if (name === 'pondFish') {
+  if (name === 'rubble') {
+    shape(ctx, '#514f3c', 'M0 26L9 22L17 24L24 21L32 27L27 31H6Z');
+    shape(ctx, '#898874', 'M1 26L5 20L10 21L13 27ZM15 25L19 18L25 20L27 25ZM23 29L28 25L31 28Z');
+    shape(ctx, '#b7b39b', 'M2 25L5 20L10 21L6 24ZM16 23L19 18L25 20ZM12 29L15 25L20 28Z');
+  } else if (name === 'pondFish') {
     // The forked tail and bright flank remain distinct at about 13 px across.
     shape(ctx, '#17445c', 'M0 12L8 16Q12 11 17 10L20 6L23 9Q29 9 32 13Q28 21 20 21L15 25L14 22L9 21L2 27L3 20Z');
     shape(ctx, '#87c2d5', 'M2 15L9 18Q14 12 21 11Q28 10 30 13Q24 21 10 19L4 24L5 19Z');
@@ -69,7 +76,7 @@ function drawSpriteDetail(ctx, name, x, y, size) {
 
 export function drawSettlementSprite(ctx, name, x, y, size) {
   if (typeof Image === 'undefined' || typeof ctx.drawImage !== 'function') return false;
-  if (name === 'sapling' || name === 'pondFish') {
+  if (name === 'sapling' || name === 'pondFish' || name === 'rubble') {
     drawSpriteDetail(ctx, name, x, y, size);
     return true;
   }
@@ -91,6 +98,23 @@ export function drawSettlementSprite(ctx, name, x, y, size) {
   if (!sheet.complete || !sheet.naturalWidth) return false;
   const frame = DETAIL_FRAMES[name] ?? (name === 'youngTree' ? 'tree' : name);
   const index = SPRITE_INDEX[frame];
+  if (frame === 'rock') {
+    // Skip the stray line above the rock and anchor its visible base to the ground.
+    const height = size * 78 / 96;
+    ctx.drawImage(sheet, index % 4 * 96, Math.floor(index / 4) * 96 + 9, 96, 78,
+      x - size / 2, y + size / 2 - height, size, height);
+    return true;
+  }
+  if (frame === 'miner') {
+    // Clip the opaque backing of the miner's atlas frame so it cannot hide the stone.
+    ctx.save();
+    ctx.translate(x - size / 2, y - size / 2);
+    ctx.scale(size / 96, size / 96);
+    ctx.clip(spritePath('M39 9H59V13H64V17H68V32H64V37H68V41H72V49H77V65H72V70H68V77H64V81H68V89H52V77H48V89H31V82H36V77H31V70H27V65H23V49H27V41H31V37H36V32H31V17H35V13H39Z'));
+    ctx.drawImage(sheet, index % 4 * 96, Math.floor(index / 4) * 96, 96, 96, 0, 0, 96, 96);
+    ctx.restore();
+    return true;
+  }
   ctx.drawImage(sheet, index % 4 * 96, Math.floor(index / 4) * 96, 96, 96, x - size / 2, y - size / 2, size, size);
   if (DETAIL_FRAMES[name]) drawSpriteDetail(ctx, name, x, y, size);
   return true;

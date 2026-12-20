@@ -1,3 +1,4 @@
+import { stoneStockOf } from './stone-deposit.js';
 import { isLivingDeer } from './wildlife.js';
 
 function deepFreeze(value) {
@@ -121,7 +122,7 @@ export class AuthoritativeConstructionPlacementContract {
     });
 
     const occupiedSource = Object.values(this.#world?.snapshot().entities ?? {}).find(record => {
-      if (record.kind !== 'pond' && !isLivingDeer(record) && !(record.kind === 'tree' && record.state !== 'FELLED') && !(record.kind === 'outcrop' && record.state === 'AVAILABLE')) return false;
+      if (record.kind !== 'pond' && !isLivingDeer(record) && !(record.kind === 'tree' && record.state !== 'FELLED') && !(record.kind === 'outcrop' && stoneStockOf(record) > 0)) return false;
       const grid = worldToGrid(mapSnapshot.map, record.position);
       return grid.x === cell.grid.x && grid.y === cell.grid.y;
     });

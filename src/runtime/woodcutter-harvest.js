@@ -1,3 +1,5 @@
+import { QUARRY, extractionState } from '../domain/extraction-sites.js';
+import { takeStone, stoneStockOf } from '../domain/stone-deposit.js';
 import { advanceFishStocks, initializeFishStocks } from './fish-stocks.js';
 import { isAdjacentPond, takeFish } from '../domain/fish-stock.js';
 import { advanceWildlife } from './wildlife.js';
@@ -24,6 +26,16 @@ function isFounderSettlement(owners) {
     if (hasFounders) {
       seedStartingForest(owners.world, owners.map, owners.domains);
       seedStartingOutcrops(owners.world, owners.map, owners.domains);
+      for (const rock of Object.values(owners.world.snapshot().entities)) {
+        if (rock.kind !== 'outcrop' || rock.stoneStock !== undefined) continue;
+        owners.world.update(rock.id, draft => {
+          draft.stoneStock = stoneStockOf(rock);
+          if (owners.productionSettlementIds.includes(QUARRY.receipt + rock.id)) {
+            delete draft.minedBy;
+            delete draft.sourceBuildingId;
+          }
+        });
+      }
       seedFishingWater(owners.world, owners.map, owners.domains);
       initializeFishStocks(owners);
       seedStartingWildlife(owners.world, owners.map, owners.domains);
@@ -93,6 +105,7 @@ function chooseTarget(owners, hut, worker, area, blocked, site) {
   const claimed = new Set(Object.values(owners.domains.units.snapshot().items).map(unit => unit[site.activity]?.[site.target]).filter(Boolean));
   const sources = Object.values(owners.world.snapshot().entities).filter(entity => entity.kind === site.sourceKind
     && entity.state === site.available && !claimed.has(entity.id)
+    && (site !== QUARRY || stoneStockOf(entity) > 0)
     && (site.building === 'FISHER' || distance(entity.position, { x: area.cx, y: area.cy }) <= area.radius));
   sources.sort((a, b) => distance(a.position, hut.position) - distance(b.position, hut.position) || a.id.localeCompare(b.id));
   for (const source of sources) {
@@ -122,12 +135,13 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
   }
   if (!work || work.phase === 'IDLE') {
     const target = chooseTarget(owners, hut, worker, area, blocked, site);
-    if (target || !work) writeActivity(site, owners, worker, target ?? idle(hut.id, site));
+    if (target || !work || work.lastOutcropId) writeActivity(site, owners, worker, target ?? idle(hut.id, site));
     return owners;
   }
   const source = owners.world.get(work[site.target]);
   const returning = work.phase === 'RETURNING';
   if (!source || (!returning && (source.state !== site.available || !area.valid
+    || (site === QUARRY && stoneStockOf(source) <= 0)
     || (fishing && (!isAdjacentPond(hut, source) || source.fishStock <= 0))
     || (!fishing && distance(source.position, { x: area.cx, y: area.cy }) > area.radius)))) {
     writeActivity(site, owners, worker, idle(hut.id, site));
@@ -141,7 +155,8 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
       const now = fishing ? owners.map.map().metadata.fishTimeMs ?? 0 : 0;
       owners.world.update(source.id, draft => {
         if (fishing) takeFish(draft, now);
-        draft.state = site.exhausted;
+        if (site === QUARRY) takeStone(draft);
+        draft.state = extractionState(site, draft);
         draft[site.harvestedBy] = worker.id;
         draft.sourceBuildingId = hut.id;
       });
@@ -149,7 +164,7 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
     }
     return owners;
   }
-  if (returning && (source.state !== site.exhausted || source[site.harvestedBy] !== worker.id || source.sourceBuildingId !== hut.id)) return owners;
+  if (returning && (source.state !== extractionState(site, source) || source[site.harvestedBy] !== worker.id || source.sourceBuildingId !== hut.id)) return owners;
   const step = walkWorker(owners, worker, work, returning ? hut.position : work.bank ?? source.position, blocked, dtMs);
   if (!step.path) {
     if (!returning) writeActivity(site, owners, worker, idle(hut.id, site));
@@ -160,13 +175,21 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
   } else {
     const resourceTypeId = owners.resourceState.definitionIds().find(id => owners.resourceState.getDefinition(id).technicalName === site.resource);
     const next = settleExtractedResource(owners, { buildingId: hut.id, sourceId: source.id, resourceTypeId }, site);
+    if (site === QUARRY) owners.world.update(source.id, draft => {
+      draft.state = draft.stoneStock > 0 ? site.available : site.exhausted;
+      delete draft.minedBy;
+      delete draft.sourceBuildingId;
+    });
     if (site.building === 'FISHER') owners.world.update(source.id, draft => {
       draft.catches++;
       draft.state = draft.fishStock > 0 ? site.available : 'EMPTY';
       delete draft.caughtBy;
       delete draft.sourceBuildingId;
     });
-    writeActivity(site, next, worker, idle(hut.id, site), step.position);
+    const settled = idle(hut.id, site);
+    // Keep the display stable for the one tick before retargeting, without reserving the rock.
+    if (site === QUARRY) settled.lastOutcropId = source.id;
+    writeActivity(site, next, worker, settled, step.position);
     return next;
   }
   return owners;

@@ -1,3 +1,4 @@
+import { renderStoneDeposit } from './stone-deposit-view.js';
 import { renderFishingGround } from './fish-stock-view.js';
 import { canInviteResident } from '../runtime/first-resident-arrival.js';
 import { professionView, renderProfessionPicker } from './resident-profession-view.js';
@@ -150,6 +151,7 @@ function buildingProjection(selected, authoritative) {
     definitionId: selected.definitionId ?? null,
     primaryStatus,
     canInviteResident: invitation,
+    stoneDeposit: hut?.stoneDeposit,
     fishingGround: hut?.fishingGround,
     huntingGoods: hut?.huntingGoods,
     wildlife: hut?.wildlife,
@@ -196,6 +198,7 @@ function personProjection(selected, authoritative) {
     kind: 'person',
     id: selected.id,
     profession,
+    stoneDeposit: actor?.role === 'QUARRY_WORKER' ? scene.huts.get(authoritative.domains.units.get(selected.id)?.quarrying?.buildingId)?.stoneDeposit : null,
     fishingGround: actor?.role === 'FISHER' ? scene.huts.get(authoritative.domains.units.get(selected.id)?.fishing?.buildingId)?.fishingGround : null,
     huntingGoods: lodge?.huntingGoods,
     wildlife: lodge?.wildlife,
@@ -278,6 +281,7 @@ function renderPanel(projection, panel) {
   const technical = panel.querySelector('[data-context-technical]');
   const inviteButton = panel.querySelector('[data-context-action="INVITE_RESIDENT"]');
   if (inviteButton) inviteButton.hidden = !selected.canInviteResident;
+  renderStoneDeposit(panel, selected.stoneDeposit);
   renderFishingGround(panel, selected.fishingGround);
   const huntingGoods = panel.querySelector('[data-hunting-goods]');
   if (huntingGoods) {

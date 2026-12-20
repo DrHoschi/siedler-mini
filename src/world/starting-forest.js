@@ -1,3 +1,4 @@
+import { STONES_PER_OUTCROP } from '../domain/stone-deposit.js';
 import { FISH_STOCK } from '../domain/fish-stock.js';
 
 const FOREST_CELLS = Object.freeze([
@@ -18,7 +19,7 @@ export function seedStartingForest(world, map, domains) {
   world.update(map.mapId, draft => { draft.metadata = { ...draft.metadata, startingForest: 1 }; });
 }
 
-// Each outcrop supplies one stone. Depleted sites remain in the saved world.
+// Each deposit is finite. Depleted sites remain in the saved world.
 export function seedStartingOutcrops(world, map, domains) {
   if (map.map().metadata?.startingOutcrops === 1) return;
   const occupied = new Set([...Object.values(domains.buildings.snapshot().items),
@@ -27,7 +28,7 @@ export function seedStartingOutcrops(world, map, domains) {
     .map(entity => Math.floor(entity.position.x) + ',' + Math.floor(entity.position.y)));
   for (const [x, y] of [[6, 0], [7, 1], [7, 2], [6, 4], [1, 5], [0, 3]]) {
     if (map.contains(x, y) && !occupied.has(x + ',' + y)) {
-      world.create('outcrop', { position: { x: x + 0.5, y: y + 0.5 }, state: 'AVAILABLE' });
+      world.create('outcrop', { position: { x: x + 0.5, y: y + 0.5 }, state: 'AVAILABLE', stoneStock: STONES_PER_OUTCROP });
     }
   }
   world.update(map.mapId, draft => { draft.metadata.startingOutcrops = 1; });

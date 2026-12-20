@@ -1,7 +1,8 @@
 import { FISH_STOCK, fishTime } from '../domain/fish-stock.js';
 import { deerStage, wildlifeTime } from '../domain/wildlife.js';
 import { FORESTER, treeStage } from '../domain/forester.js';
-import { FORESTRY, QUARRY, FISHERY, HUNTING } from '../domain/extraction-sites.js';
+import { STONES_PER_OUTCROP, stoneStockOf, stoneReceiptId } from '../domain/stone-deposit.js';
+import { FORESTRY, QUARRY, FISHERY, HUNTING, extractionState } from '../domain/extraction-sites.js';
 import { ProductionCycleTimeContract as Time } from '../domain/production-cycle-time-contract.js';
 import { parseStableId } from '../world/stable-id.js';
 import { housingPopulationPolicyFields } from '../domain/housing-home-capacity-integration-contract.js';
@@ -557,6 +558,33 @@ function validateRebindingContinuity(snapshot, workforceAssignments, refs, colle
   }
 }
 
+function validOutcrop(rock, units, fences) {
+  const remaining = stoneStockOf(rock);
+  if (!Number.isInteger(remaining) || remaining < 0 || remaining > STONES_PER_OUTCROP) return false;
+  const base = QUARRY.receipt + rock.id;
+  const hasReceipt = amount => fences?.includes?.(stoneReceiptId(base, amount)) ?? false;
+  const trip = units[rock.minedBy]?.quarrying;
+  const pending = trip?.phase === 'RETURNING' && trip.outcropId === rock.id && trip.buildingId === rock.sourceBuildingId;
+  if (pending) {
+    if (remaining === STONES_PER_OUTCROP || rock.state !== extractionState(QUARRY, rock) || hasReceipt(remaining)) return false;
+  } else {
+    if (rock.state !== (remaining ? QUARRY.available : QUARRY.exhausted)) return false;
+    // Old, depleted sources retain their original miner and quarry until the first tick.
+    if ((rock.stoneStock !== undefined || remaining > 0) && (rock.minedBy !== undefined || rock.sourceBuildingId !== undefined)) return false;
+  }
+  // Old single-use deposits have only the last receipt. Do not infer extra
+  // deliveries from them, or allow a completed extraction to be repeated.
+  if (remaining === 0 && !hasReceipt(STONES_PER_OUTCROP - 1)) {
+    for (let amount = 1; amount < STONES_PER_OUTCROP; amount++) if (hasReceipt(amount)) return false;
+    return pending || hasReceipt(0);
+  }
+  for (let amount = 0; amount < STONES_PER_OUTCROP; amount++) {
+    const deposited = amount > remaining || (amount === remaining && !pending);
+    if (hasReceipt(amount) !== deposited) return false;
+  }
+  return true;
+}
+
 function validateExtraction(snapshot, collector, site) {
   const entities = snapshot.world?.state?.entities ?? {};
   const units = snapshot.domains?.units?.state?.items ?? {};
@@ -583,6 +611,12 @@ function validateExtraction(snapshot, collector, site) {
   }
 
   for (const tree of Object.values(entities).filter(entity => entity?.kind === site.sourceKind)) {
+    if (site === QUARRY) {
+      if (!onMap(tree.position) || !validOutcrop(tree, units, snapshot.authoritative?.settlementFences?.production)) {
+        collector.add('INVALID_OUTCROP', 'world.state.entities.' + tree.id);
+      }
+      continue;
+    }
     if (site === FISHERY) {
       const { state, fishStock, nextFishAtMs, catches } = tree;
       const legacy = fishStock === undefined;
@@ -655,7 +689,7 @@ function validateExtraction(snapshot, collector, site) {
     if (work.phase === 'IDLE') {
       if (work[site.target] !== null) collector.add('INVALID_WOODCUTTER_TARGET', path);
     } else if (work.phase === 'RETURNING') {
-      if (tree?.kind !== site.sourceKind || tree.state !== site.exhausted || tree[site.harvestedBy] !== unit.id || tree.sourceBuildingId !== work.buildingId) {
+      if (tree?.kind !== site.sourceKind || tree.state !== extractionState(site, tree) || tree[site.harvestedBy] !== unit.id || tree.sourceBuildingId !== work.buildingId) {
         collector.add('INVALID_HARVESTED_TREE', path);
       }
     } else {

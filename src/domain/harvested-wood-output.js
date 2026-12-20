@@ -1,4 +1,5 @@
-import { FORESTRY } from './extraction-sites.js';
+import { stoneStockOf, stoneReceiptId } from './stone-deposit.js';
+import { FORESTRY, QUARRY, FISHERY, extractionState } from './extraction-sites.js';
 import { BuildingStockContract } from './building-stock-contract.js';
 import { BuildingStockMutationContract } from './building-stock-mutation-contract.js';
 import { SettlementEffectReceiptContract } from '../savegame/settlement-effect-receipt-contract.js';
@@ -12,10 +13,12 @@ export function settleHarvestedWood(owners, { buildingId, treeId, resourceTypeId
 
 export function settleExtractedResource(owners, { buildingId, sourceId, resourceTypeId }, site) {
   const source = owners.world.get(sourceId);
-  const settlementId = site.receipt + sourceId + (site.building === 'FISHER' ? ':' + source?.catches : '');
+  const base = site.receipt + sourceId;
+  const settlementId = site === QUARRY && source ? stoneReceiptId(base, stoneStockOf(source))
+    : site === FISHERY ? base + ':' + source?.catches : base;
   if (owners.productionSettlementIds.includes(settlementId)) return owners;
-  if (source?.kind !== site.sourceKind || source.state !== site.exhausted || source.sourceBuildingId !== buildingId) {
-    throw new Error(site === FORESTRY ? 'a felled tree belonging to this hut is required' : 'an exhausted outcrop belonging to this quarry is required');
+  if (source?.kind !== site.sourceKind || source.state !== extractionState(site, source) || source.sourceBuildingId !== buildingId) {
+    throw new Error(site === FORESTRY ? 'a felled tree belonging to this hut is required' : 'a harvested source belonging to this workplace is required');
   }
   const worker = owners.workforceAssignments.find(state => state.personId === source[site.harvestedBy]);
   const binding = owners.workforceBindings.find(item => item.buildingId === buildingId);
