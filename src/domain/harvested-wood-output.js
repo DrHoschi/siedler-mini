@@ -31,20 +31,29 @@ export function settleExtractedResource(owners, { buildingId, sourceId, resource
     throw new Error('resource definition does not match the output');
   }
 
-  const stock = owners.buildingStocks.find(item =>
-    item.buildingId === buildingId && item.resourceTypeId === resourceTypeId);
-  const before = stock ?? BuildingStockContract.define({ buildingId, resourceTypeId });
-  const after = BuildingStockMutationContract.add(before, 1);
+  // One receipt per source prevents duplicate yields on Continue. Each resource
+  // on it gets its own stock entry, claim, carrier job and arrival at HQ.
+  const outputIds = [resourceTypeId];
+  if (site.secondaryResource) {
+    const secondary = owners.resourceState.definitionIds().find(id =>
+      owners.resourceState.getDefinition(id).technicalName === site.secondaryResource);
+    if (!secondary) throw new Error('missing output definition: ' + site.secondaryResource);
+    outputIds.push(secondary);
+  }
+  const before = outputIds.map(id => owners.buildingStocks.find(item =>
+    item.buildingId === buildingId && item.resourceTypeId === id)
+    ?? BuildingStockContract.define({ buildingId, resourceTypeId: id }));
+  const after = before.map(stock => BuildingStockMutationContract.add(stock, 1));
   const receipt = SettlementEffectReceiptContract.production({
     kind: 'production-effect-receipt',
     settlementId, buildingId,
     inputs: [],
-    outputs: [{ resourceTypeId, amount: 1 }],
-    stockBefore: [before],
-    stockAfter: [after],
+    outputs: outputIds.map(id => ({ resourceTypeId: id, amount: 1 })),
+    stockBefore: before,
+    stockAfter: after,
   });
   return withUpdatedOwners(owners, {
-    buildingStocks: Object.freeze([...owners.buildingStocks.filter(item => item !== stock), after]),
+    buildingStocks: Object.freeze([...owners.buildingStocks.filter(item => !before.includes(item)), ...after]),
     productionSettlementIds: Object.freeze([...owners.productionSettlementIds, settlementId]),
     productionEffectReceipts: Object.freeze([...owners.productionEffectReceipts, receipt]),
   });

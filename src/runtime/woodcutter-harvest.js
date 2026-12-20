@@ -27,7 +27,7 @@ function isFounderSettlement(owners) {
       seedFishingWater(owners.world, owners.map, owners.domains);
       initializeFishStocks(owners);
       seedStartingWildlife(owners.world, owners.map, owners.domains);
-      for (const [technicalName, label] of [['fish', 'Fisch'], ['meat', 'Fleisch']]) {
+      for (const [technicalName, label] of [['fish', 'Fisch'], ['meat', 'Fleisch'], ['pelt', 'Fell']]) {
         if (!owners.resourceState.definitionIds().some(id => owners.resourceState.getDefinition(id).technicalName === technicalName)) {
           owners.resourceState.createDefinition({ technicalName, label });
         }

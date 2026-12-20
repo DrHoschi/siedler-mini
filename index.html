@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#171b20">
   <meta name="robots" content="noindex,nofollow">
-  <title>Neue Siedler – Fischbestände</title>
+  <title>Neue Siedler – Fleisch und Fell</title>
   <link rel="stylesheet" href="src/ui/app.css?v=jagd-1">
 </head>
 <body>
@@ -16,6 +16,7 @@
         <span class="hud-chip" data-hud-resource="wood"><b>Holz</b><output id="hud-wood">—</output></span>
         <span class="hud-chip" data-hud-resource="stone"><b>Stein</b><output id="hud-stone">—</output></span>
         <span class="hud-chip" data-hud-resource="meat"><b>Fleisch</b><output id="hud-meat">—</output></span>
+        <span class="hud-chip" data-hud-resource="pelt"><b>Fell</b><output id="hud-pelt">—</output></span>
         <span class="hud-chip" data-hud-resource="fish"><b>Fisch</b><output id="hud-fish">—</output></span>
         <span class="hud-chip" data-hud-resource="gold"><b>Gold</b><output id="hud-gold">—</output></span>
         <span class="hud-chip" data-hud-resource="population"><b>Bev.</b><output id="hud-population">—</output></span>
@@ -37,7 +38,7 @@
       <div class="player-system-card">
         <span class="player-system-kicker">Neue Siedler</span>
         <h1>Siedlung beginnen</h1>
-        <p>Baue eine Fischerhütte am Wasser. Tippe sie an, um den Fischbestand zu sehen und den Fang zu pausieren. So kannst du beobachten, wie sich das Gewässer erholt.</p>
+        <p>Ein ausgewachsenes Reh liefert 1 Fleisch und 1 Fell. Tippe auf die Jägerhütte und verfolge beide Lieferungen bis ins Rathaus.</p>
         <div class="player-system-actions">
           <button type="button" data-system-action="NEW_GAME">Neues Spiel</button>
           <button type="button" data-system-action="CONTINUE">Weiterspielen</button>
@@ -70,7 +71,8 @@
         <p>Unter „Siedlung“ kannst du die Zugezogenen auswählen. Jede Hütte hat einen Arbeitsplatz. Bei einem Berufswechsel beendet der Siedler zuerst seinen Auftrag.</p>
         <p>Die Fischerhütte kostet 2 Holz und braucht ein direkt benachbartes Wasserfeld. Jedes Feld fasst 4 Fische. Alle 12 Spielsekunden wächst ein Fisch nach, bis das Feld voll ist. Bei leerem Bestand wartet der Fischer und angelt von selbst weiter.</p>
         <p>Tippe auf die Hütte oder den Fischer und wähle „Fang pausieren“, um das Gewässer zu schonen. Der Träger liefert bereits gefangene Fische weiter ins Rathaus. Mit „Weiterfischen“ beendest du die Pause.</p>
-        <p>Die Jägerhütte kostet 3 Holz und 1 Stein. Über ◎ stellst du den Arbeitsbereich ein. Hat der Jäger Fleisch zur Hütte gebracht, erscheint nach 12 Spielsekunden ein Kitz auf einer freien Lichtung. Nach 10 Sekunden wird es zum Jungtier, nach weiteren 10 ist es ausgewachsen.</p>
+        <p>Die Jägerhütte kostet 3 Holz und 1 Stein. Über ◎ stellst du den Arbeitsbereich ein. Der Jäger bringt pro ausgewachsenem Reh 1 Fleisch und 1 Fell zur Hütte. Der Rathausbestand steigt für jede Ware erst, wenn der Träger sie dort abliefert.</p>
+        <p>Hat der Jäger die Beute zur Hütte gebracht, erscheint nach 12 Spielsekunden ein Kitz auf einer freien Lichtung. Nach 10 Sekunden wird es zum Jungtier, nach weiteren 10 ist es ausgewachsen.</p>
         <p>Die Försterhütte kostet 2 Holz und 1 Stein. Tippe auf die Hütte und dann auf ◎. Ziehe den Kreis in das Gebiet des Holzfällers und stelle die Größe mit − und + ein. Nach 10 Sekunden wird ein Setzling zum Jungbaum. Erst nach insgesamt 25 Spielsekunden darf der Holzfäller ihn fällen.</p>
         <button type="button" data-system-action="HELP">Schließen</button>
       </div>
@@ -128,6 +130,13 @@
           <progress aria-label="Zeit bis zum nächsten Fisch" max="1"></progress>
           <button type="button" data-context-action="TOGGLE_FISHING">Fang pausieren</button>
         </div>
+        <table class="hunting-goods" data-hunting-goods hidden aria-label="Lieferungen dieser Jägerhütte an das Rathaus">
+          <thead><tr><th scope="col">Beute</th><th scope="col">Hütte</th><th scope="col">Unterwegs</th><th scope="col">Geliefert</th></tr></thead>
+          <tbody>
+            <tr data-hunt-good="meat"><th scope="row">Fleisch</th><td></td><td></td><td></td></tr>
+            <tr data-hunt-good="pelt"><th scope="row">Fell</th><td></td><td></td><td></td></tr>
+          </tbody>
+        </table>
         <div class="hunting-ground" data-context-wildlife hidden>
           <div class="herd-counts" aria-label="Wild im Arbeitsbereich">
             <span>Kitze <b data-deer="fawns"></b></span>

@@ -64,7 +64,7 @@ try {
   await reload(3);
   assert.equal(woodStock(hqId), 19);
   assert.deepEqual(game.domains.units.ids(), founders);
-  assert.deepEqual(Object.values(hud).map(item => item.textContent), ['19', '20', '0', '0', '100', '6']);
+  assert.deepEqual(Object.values(hud).map(item => item.textContent), ['19', '20', '0', '0', '0', '100', '6']);
   // Continue the established wood settlement through the older slot, then keep
   // the new quarry save separate while both industries share the same carrier.
   game.runtime.pause();

@@ -26,7 +26,7 @@ export const IM21C_V1_BUILDING_CATALOG = deepFreeze([
   entry({ contentId: 'b.forester', label: 'Försterhütte', role: 'Bäume pflanzen · 2 Holz und 1 Stein', runtimeDefinitionId: 'FORESTER' }),
   entry({ contentId: 'b.quarry', label: 'Steinbruch', role: 'Steinproduktion', runtimeDefinitionId: 'QUARRY' }),
   entry({ contentId: 'b.fisher', label: 'Fischerhütte', role: 'Fischproduktion · direkt am Wasser', runtimeDefinitionId: 'FISHER' }),
-  entry({ contentId: 'b.hunter', label: 'Jägerhütte', role: 'Fleisch · in der Nähe von Wild', runtimeDefinitionId: 'HUNTER' }),
+  entry({ contentId: 'b.hunter', label: 'Jägerhütte', role: 'Fleisch und Fell · in der Nähe von Wild', runtimeDefinitionId: 'HUNTER' }),
 ]);
 
 export const IM21C_SUPPORTED_PLACEMENT_OPTIONS = deepFreeze(

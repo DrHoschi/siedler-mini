@@ -27,11 +27,12 @@ function resourceAmountByTechnicalName(runtime, technicalName) {
     total + (ids.has(stock.resourceTypeId) && hqIds.has(stock.buildingId) ? stock.quantity : 0), 0);
 }
 
-function freezeViewModel({ woodAmount, stoneAmount, fishAmount, meatAmount, populationCount, goldBalance }) {
+function freezeViewModel({ woodAmount, stoneAmount, fishAmount, meatAmount, peltAmount, populationCount, goldBalance }) {
   return Object.freeze({
     kind: 'runtime-hud-view-model',
     woodAmount,
     meatAmount,
+    peltAmount,
     fishAmount,
     stoneAmount,
     populationCount,
@@ -54,6 +55,7 @@ export function projectRuntimeHud(runtime = window.CleanRuntime) {
   return freezeViewModel({
     woodAmount: resourceAmountByTechnicalName(source, 'wood'),
     meatAmount: resourceAmountByTechnicalName(source, 'meat'),
+    peltAmount: resourceAmountByTechnicalName(source, 'pelt'),
     fishAmount: resourceAmountByTechnicalName(source, 'fish'),
     stoneAmount: resourceAmountByTechnicalName(source, 'stone'),
     populationCount: population.count,
@@ -67,14 +69,15 @@ export function renderRuntimeHud(viewModel, root = document) {
     wood: [root.querySelector('#hud-wood'), viewModel.woodAmount],
     stone: [root.querySelector('#hud-stone'), viewModel.stoneAmount],
     meat: [root.querySelector('#hud-meat'), viewModel.meatAmount],
+    pelt: [root.querySelector('#hud-pelt'), viewModel.peltAmount],
     fish: [root.querySelector('#hud-fish'), viewModel.fishAmount],
     gold: [root.querySelector('#hud-gold'), viewModel.goldBalance],
     population: [root.querySelector('#hud-population'), viewModel.populationCount],
   };
   for (const [name, [element, value]] of Object.entries(fields)) {
     if (!element) throw new TypeError(`runtime HUD ${name} output element required`);
-    element.textContent = String(value);
-    element.dataset.value = String(value);
+    if (element.textContent !== String(value)) element.textContent = String(value);
+    if (element.dataset.value !== String(value)) element.dataset.value = String(value);
   }
   return viewModel;
 }

@@ -26,7 +26,7 @@ const FISHER_ACTIONS = Object.freeze({
 
 const HUNTER_ACTIONS = Object.freeze({
   TO_GAME: 'Jäger geht zum Reh', HUNTING: 'Jäger jagt ein ausgewachsenes Reh',
-  RETURNING: 'Jäger bringt die Beute zur Hütte', IDLE: 'Jäger wartet auf Wild im Arbeitsbereich',
+  RETURNING: 'Jäger bringt Fleisch und Fell zur Hütte', IDLE: 'Jäger wartet auf Wild im Arbeitsbereich',
 });
 
 const SITE_LABELS = {
@@ -50,25 +50,40 @@ function projectTransport(owners) {
   const demands = owners.resourceDemands.rawSnapshot().items;
   const claims = owners.resourceClaims.snapshot().items;
   const executions = new Map(owners.transportExecutions.map(row => [row.jobId, row]));
-  const deposits = new Map(), arrivals = new Map(), shipments = new Map(), cargo = new Map();
+  const flows = new Map(), arrivals = new Map(), cargo = new Map();
   for (const reservation of owners.buildingStockTransportReservations) {
     const job = jobs[reservation.jobId];
     const metadata = demands[job?.demandId]?.metadata;
     if (!job || !metadata) continue;
     const execution = executions.get(job.id);
     const carrying = ['PICKED_UP', 'TO_DROPOFF', 'DELIVERED'].includes(execution?.state);
-    if (carrying) cargo.set(execution.unitId, owners.resourceState.getDefinition(job.definitionId)?.technicalName);
+    const resource = owners.resourceState.getDefinition(job.definitionId)?.technicalName;
+    if (carrying) cargo.set(execution.unitId, resource);
     if (metadata.source !== 'IM-36_SETTLED_OUTPUT_HQ_DELIVERY' || !['harvest-tree:', 'extract-stone:', 'catch-fish:', 'hunt-deer:'].some(prefix => metadata.settlementId?.startsWith(prefix))) continue;
-    const hutId = reservation.sourceBuildingId;
+    // A lodge can have two different loads in transit, even on the same step.
+    const source = reservation.sourceBuildingId + '/' + resource;
+    if (!flows.has(source)) flows.set(source, { delivered: 0, inTransit: 0, collecting: false });
+    const flow = flows.get(source);
     if (reservation.state === 'RELEASED' && job.status === 'RELEASED' && claims[job.claimId]?.state === 'CONSUMED') {
-      deposits.set(hutId, (deposits.get(hutId) ?? 0) + job.amount);
-      const key = job.targetId + '/' + owners.resourceState.getDefinition(job.definitionId).technicalName;
+      flow.delivered += job.amount;
+      const key = job.targetId + '/' + resource;
       arrivals.set(key, (arrivals.get(key) ?? 0) + job.amount);
     } else if (reservation.state === 'ACTIVE' && execution) {
-      shipments.set(hutId, { carrying, amount: job.amount });
+      if (carrying) flow.inTransit += job.amount;
+      else flow.collecting = true;
     }
   }
-  return { deposits, arrivals, shipments, cargo };
+  return { flows, arrivals, cargo };
+}
+
+// Authoritative stock remains reserved at the source until delivery. For the
+// physical view, subtract only loads already picked up by a carrier.
+function projectGoods(owners, types, flows, buildingId, resource) {
+  const resourceId = types.find(type => type.technicalName === resource)?.id;
+  const quantity = owners.buildingStocks.find(stock =>
+    stock.buildingId === buildingId && stock.resourceTypeId === resourceId)?.quantity ?? 0;
+  const { delivered = 0, inTransit = 0, collecting = false } = flows.get(buildingId + '/' + resource) ?? {};
+  return { stored: Math.max(0, quantity - inTransit), inTransit, delivered, collecting };
 }
 
 // A fresh projection always describes the current composition, including a restored save.
@@ -83,8 +98,11 @@ export function projectWoodcuttingView(owners) {
     const role = owners.workforceProfiles.find(profile => profile.personId === unit.id)?.specialization;
     const site = Object.values(WORKPLACES).find(site => site.worker === role);
     const phase = site && unit[site.activity]?.phase;
-    return [unit.id, { role, phase, action: site && SITE_LABELS[site.building][2][phase],
-      carrying: phase === 'RETURNING' ? site.resource : transport.cargo.get(unit.id) }];
+    const carrying = phase === 'RETURNING' ? site.resource : transport.cargo.get(unit.id);
+    const delivery = role === 'CARRIER' && (carrying === 'meat' || carrying === 'pelt');
+    const action = delivery ? `Träger bringt ${carrying === 'meat' ? 'Fleisch' : 'Fell'} zum Rathaus`
+      : site && SITE_LABELS[site.building][2][phase];
+    return [unit.id, { role, phase, action, carrying, carryingPelt: role === 'HUNTER' && phase === 'RETURNING' }];
   }));
   const types = Object.values(owners.resourceState.definitionSnapshot().items);
   const houses = new Map();
@@ -106,14 +124,17 @@ export function projectWoodcuttingView(owners) {
     const [name, goods, actions] = SITE_LABELS[site.building];
     const worker = SPECIALIST_NAMES[site.worker];
     const activity = site.activity;
-    const resourceId = types.find(type => type.technicalName === site.resource)?.id;
     const progress = owners.constructionProgress.find(row => row.buildingId === id);
     const ready = progress?.state === 'COMPLETED';
-    const quantity = owners.buildingStocks.find(stock => stock.resourceTypeId === resourceId && stock.buildingId === id)?.quantity ?? 0;
     const specialist = units.find(unit => unit[activity]?.buildingId === id);
     const work = specialist?.[activity];
-    const shipment = transport.shipments.get(id);
-    const stored = Math.max(0, quantity - (shipment?.carrying ? shipment.amount : 0));
+    const primary = projectGoods(owners, types, transport.flows, id, site.resource);
+    const { stored, delivered } = primary;
+    const hunting = site.building === 'HUNTER';
+    const pelt = hunting && ready ? projectGoods(owners, types, transport.flows, id, site.secondaryResource) : null;
+    const huntingGoods = pelt ? { meat: primary, pelt } : null;
+    const carrying = primary.inTransit || pelt?.inTransit;
+    const collecting = primary.collecting || pelt?.collecting;
     let action;
     if (!ready) {
       const builder = owners.workforceBindings.some(binding => binding.buildingId === id);
@@ -122,10 +143,14 @@ export function projectWoodcuttingView(owners) {
       if (progress?.progress > 0) action = `Bauarbeiter baut · ${Math.round(progress.progress * 100)} %`;
     } else if (work?.blocked) {
       action = 'Weg zur Försterhütte versperrt';
-    } else if (shipment) {
-      action = shipment.carrying ? `Träger bringt ${goods} zum Rathaus` : `Träger holt ${goods} ab`;
-    } else if (stored) {
-      action = `${goods} liegt zur Abholung bereit`;
+    } else if (carrying) {
+      action = primary.inTransit && pelt?.inTransit ? 'Fleisch und Fell unterwegs'
+        : `Träger bringt ${primary.inTransit ? goods : 'Fell'} zum Rathaus`;
+    } else if (collecting) {
+      action = primary.collecting && pelt?.collecting ? 'Träger holen Fleisch und Fell ab'
+        : `Träger holt ${primary.collecting ? goods : 'Fell'} ab`;
+    } else if (stored || pelt?.stored) {
+      action = stored && pelt?.stored ? 'Fleisch und Fell liegen bereit' : `${stored ? goods : 'Fell'} liegt zur Abholung bereit`;
     } else {
       action = actions[work?.phase] ?? `Wartet auf freien ${worker}`;
     }
@@ -138,8 +163,8 @@ export function projectWoodcuttingView(owners) {
       const mature = planted.filter(tree => tree.state === 'STANDING').length;
       growth = { growing: saplings + young, label: `Setzlinge ${saplings} · Jungbäume ${young} · Reif ${mature}` };
     }
-    const wildlife = ready && site.building === 'HUNTER' ? projectHuntingGround(owners, building, entities) : null;
-    if (wildlife && !wildlife.adults && (wildlife.fawns || wildlife.young) && work?.phase === 'IDLE' && !shipment && !stored) {
+    const wildlife = ready && hunting ? projectHuntingGround(owners, building, entities) : null;
+    if (wildlife && !wildlife.adults && (wildlife.fawns || wildlife.young) && work?.phase === 'IDLE' && !carrying && !collecting && !stored && !pelt?.stored) {
       action = 'Jäger wartet auf ausgewachsenes Wild';
     }
     const fishingGround = ready && site.building === 'FISHER' ? projectFishingGround(owners, building, work, entities, units) : null;
@@ -147,9 +172,12 @@ export function projectWoodcuttingView(owners) {
       action = fishingGround.status;
       if (specialist) persons.get(specialist.id).action = action;
     }
-    huts.set(id, { id, ready, forester, growth, wildlife, fishingGround, quarry: site.building === 'QUARRY', fishery: site.building === 'FISHER', hunting: site.building === 'HUNTER', name, goods, worker, staffed: Boolean(work), action, stored, delivered: transport.deposits.get(id) ?? 0 });
+    huts.set(id, { id, ready, forester, growth, wildlife, fishingGround, quarry: site.building === 'QUARRY', fishery: site.building === 'FISHER', hunting,
+      name, goods, worker, staffed: Boolean(work), action, stored, delivered, huntingGoods, peltStored: pelt?.stored ?? 0 });
   }
-  const delivered = [...huts.values()].filter(hut => hut.hunting).reduce((sum, hut) => sum + hut.delivered, 0);
+  const lodges = [...huts.values()].filter(hut => hut.hunting);
+  const delivered = lodges.reduce((sum, hut) => sum + hut.delivered, 0);
+  const peltsDelivered = lodges.reduce((sum, hut) => sum + (hut.huntingGoods?.pelt.delivered ?? 0), 0);
   const population = owners.populationProjection;
   const capacity = population.sources.housingStates.reduce((total, row) => total + row.capacity, 0);
   const housingLabel = `${population.occupiedHousingSlots} von ${capacity} Wohnplätzen belegt`;
@@ -161,7 +189,7 @@ export function projectWoodcuttingView(owners) {
   const latestRole = persons.get(latest?.id)?.role;
   const secondCarrier = Boolean(newcomer?.carrier);
   const carryingFish = secondCarrier && transport.cargo.get(newcomer.id) === 'fish';
-  return { trees, persons, huts, houses, incoming, movedIn, eighth, latestRole, secondCarrier, carryingFish, housingLabel, delivered, arrivals: transport.arrivals };
+  return { trees, persons, huts, houses, incoming, movedIn, eighth, latestRole, secondCarrier, carryingFish, housingLabel, delivered, peltsDelivered, arrivals: transport.arrivals };
 }
 
 export function renderWoodcuttingProgress(view, root = document) {
@@ -203,7 +231,8 @@ export function renderWoodcuttingProgress(view, root = document) {
     headline = fishery.fishingGround?.label ?? 'Fischerhütte im Bau';
     detail = fishery.action;
   } else {
-    headline = view.delivered ? `${view.delivered} Fleisch im Rathaus angekommen` : hut ? 'Erste Fleischlieferung' : 'Kleines Wohnhaus bauen';
+    headline = view.delivered || view.peltsDelivered ? `Geliefert · ${view.delivered} Fleisch · ${view.peltsDelivered} Fell`
+      : hut ? 'Erste Lieferung von Fleisch und Fell' : 'Kleines Wohnhaus bauen';
     detail = hut?.action ?? 'Unter „Bauen“ das kleine Wohnhaus wählen.';
   }
   const title = output.querySelector('strong'), action = output.querySelector('span');

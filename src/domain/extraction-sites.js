@@ -25,7 +25,7 @@ export const FISHERY = Object.freeze({
 
 export const HUNTING = Object.freeze({
   building: 'HUNTER', worker: 'HUNTER', capability: 'CAN_HUNT',
-  resource: 'meat', sourceKind: 'deer', available: 'ALIVE', exhausted: 'HARVESTED',
+  resource: 'meat', secondaryResource: 'pelt', sourceKind: 'deer', available: 'ALIVE', exhausted: 'HARVESTED',
   activity: 'hunting', target: 'deerId', harvestedBy: 'huntedBy',
   outbound: 'TO_GAME', extracting: 'HUNTING', workMs: 3000, receipt: 'hunt-deer:',
   construction: 'HUNTER_CONSTRUCTION', cost: Object.freeze({ wood: 3, stone: 1 }),

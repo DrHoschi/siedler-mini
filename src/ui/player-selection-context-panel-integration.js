@@ -133,9 +133,11 @@ function buildingProjection(selected, authoritative) {
 
   const details = [];
   if (hut?.ready && hut.forester) details.push(hut.growth.label, hut.staffed ? 'Förster zugewiesen' : 'Arbeitsplatz frei');
+  else if (hut?.huntingGoods) details.push(hut.staffed ? 'Jäger zugewiesen' : 'Arbeitsplatz frei');
   else if (hut?.ready) details.push(hut.staffed ? hut.worker + ' zugewiesen' : 'Arbeitsplatz frei', `${hut.goods} vor Ort ${hut.stored}`, `An das Rathaus geliefert ${hut.delivered}`);
   const received = scene?.arrivals.get(selected.id + '/wood') ?? 0;
-  if (hq) details.push(`Holz geliefert ${received}`, `Fleisch geliefert ${scene.arrivals.get(selected.id + '/meat') ?? 0}`, `Fisch geliefert ${scene.arrivals.get(selected.id + '/fish') ?? 0}`, `Stein geliefert ${scene.arrivals.get(selected.id + '/stone') ?? 0}`);
+  if (hq) details.push(`Holz geliefert ${received}`, `Fleisch geliefert ${scene.arrivals.get(selected.id + '/meat') ?? 0}`,
+    `Fell geliefert ${scene.arrivals.get(selected.id + '/pelt') ?? 0}`, `Fisch geliefert ${scene.arrivals.get(selected.id + '/fish') ?? 0}`, `Stein geliefert ${scene.arrivals.get(selected.id + '/stone') ?? 0}`);
   if (construction) details.push(`Baufortschritt ${Math.round(Number(construction.progress ?? 0) * 100)}%`);
   if (housing) details.push(`Wohnen ${housing.occupancy}/${housing.capacity}`);
   if (workforce.length) details.push(`Arbeitskräfte ${workforce.length}`);
@@ -149,11 +151,13 @@ function buildingProjection(selected, authoritative) {
     primaryStatus,
     canInviteResident: invitation,
     fishingGround: hut?.fishingGround,
+    huntingGoods: hut?.huntingGoods,
     wildlife: hut?.wildlife,
     primaryStatusLabel: incoming ? 'Auf dem Weg' : invitation ? 'Einzug möglich'
       : medium && housing?.occupancy ? 'Bewohnt' : hut?.action ?? lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
     blockingReason: null,
     metric: hut?.ready && hut.forester ? `${hut.growth.growing} im Wachstum`
+      : hut?.huntingGoods ? null
       : hut?.ready ? `${hut.stored} ${hut.goods} am Lager` : hq ? scene.housingLabel : housing ? `Wohnen ${housing.occupancy}/${housing.capacity}`
       : construction ? `Bau ${Math.round(Number(construction.progress ?? 0) * 100)}%`
         : null,
@@ -172,6 +176,7 @@ function personProjection(selected, authoritative) {
   const scene = projectWoodcuttingView(authoritative);
   const actor = scene?.persons.get(selected.id);
   const profession = professionView(authoritative, selected.id);
+  const lodge = actor?.role === 'HUNTER' ? scene.huts.get(authoritative.domains.units.get(selected.id)?.hunting?.buildingId) : null;
   const home = findHomeAssignment(authoritative, selected.id);
   const workforce = findWorkforceForPerson(authoritative, selected.id);
   const carrier = findCarrier(authoritative, selected.id);
@@ -192,7 +197,8 @@ function personProjection(selected, authoritative) {
     id: selected.id,
     profession,
     fishingGround: actor?.role === 'FISHER' ? scene.huts.get(authoritative.domains.units.get(selected.id)?.fishing?.buildingId)?.fishingGround : null,
-    wildlife: actor?.role === 'HUNTER' ? scene.huts.get(authoritative.domains.units.get(selected.id)?.hunting?.buildingId)?.wildlife : null,
+    huntingGoods: lodge?.huntingGoods,
+    wildlife: lodge?.wildlife,
     title: profession?.label ?? SPECIALIST_NAMES[actor?.role] ?? 'Bewohner',
     definitionId: null,
     primaryStatus,
@@ -273,6 +279,19 @@ function renderPanel(projection, panel) {
   const inviteButton = panel.querySelector('[data-context-action="INVITE_RESIDENT"]');
   if (inviteButton) inviteButton.hidden = !selected.canInviteResident;
   renderFishingGround(panel, selected.fishingGround);
+  const huntingGoods = panel.querySelector('[data-hunting-goods]');
+  if (huntingGoods) {
+    huntingGoods.hidden = !selected.huntingGoods;
+    if (selected.huntingGoods) {
+      for (const row of huntingGoods.tBodies[0].rows) {
+        const { stored, inTransit, delivered } = selected.huntingGoods[row.dataset.huntGood];
+        [stored, inTransit, delivered].forEach((value, index) => {
+          const cell = row.cells[index + 1];
+          if (cell.textContent !== String(value)) cell.textContent = String(value);
+        });
+      }
+    }
+  }
   const wildlife = panel.querySelector('[data-context-wildlife]');
   if (wildlife) {
     const info = selected.wildlife;

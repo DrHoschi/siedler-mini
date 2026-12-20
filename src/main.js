@@ -96,13 +96,13 @@ runtime.scheduler.onCompletedStep(() => {
   if (runtime.state === 'RUNNING') renderCurrentWorld();
 });
 
-document.title = 'Neue Siedler – Fischbestände';
+document.title = 'Neue Siedler – Fleisch und Fell';
 const verificationTitle = document.querySelector('.verification-card h1');
 if (verificationTitle) verificationTitle.textContent = document.title;
 const verificationText = document.querySelector('.verification-card p');
-if (verificationText) verificationText.textContent = 'Fischbestände · Nachwuchs im Gewässer';
+if (verificationText) verificationText.textContent = 'Fleisch und Fell · getrennte Lieferungen';
 const surfaceNote = document.querySelector('.surface-note');
-if (surfaceNote) surfaceNote.textContent = 'Fischbestände · Testversion';
+if (surfaceNote) surfaceNote.textContent = 'Fleisch und Fell · Testversion';
 void import('./ui/player-placement-confirm-cancel-interaction.js?v=im17-whole-1');void import('./ui/player-building-selection-placement-activation.js?v=im17-whole-1');void import('./ui/authoritative-construction-result-player-ui-projection.js?v=im17-whole-1');void import('./domain/player-construction-runtime-admission-contract.js?v=im17-whole-1');void import('./domain/economic-construction-requirement-contract.js?v=im17-whole-1');void import('./domain/player-placement-construction-initialization-integration.js?v=im17-whole-1');void import('./domain/construction-demand-existing-logistics-integration.js?v=im17-whole-1');void import('./domain/delivered-material-construction-progress-settlement.js?v=im17-whole-1');void import('./domain/construction-completion-integration.js?v=im17-whole-1');void import('./ui/player-construction-state-projection.js?v=im17-whole-1');void import('./im17-whole-block-runtime-evidence.js?v=im20c-verification-ownership-3');void import('./domain/operational-building-admission-contract.js?v=im18a-1');void import('./domain/operational-building-workforce-requirement-eligibility-contract.js?v=im18b-1');void import('./domain/operational-building-workforce-assignment-integration.js?v=im18c-1');void import('./domain/operational-building-production-recipe-integration.js?v=im18d-1');void import('./domain/operational-production-execution.js?v=im18e-1');void import('./domain/input-consumption-output-settlement.js?v=im18f-1');void import('./ui/player-operational-state-projection.js?v=im18g-1');
 void import('./domain/residential-building-admission-contract.js?v=im19a-1');
 void import('./domain/residential-housing-capacity-occupancy-integration.js?v=im19b-1');

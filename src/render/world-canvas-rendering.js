@@ -177,9 +177,18 @@ export function buildWorldRenderCommands(projection, {
       width: size,
       height: size
     });
-    if (hut?.ready && hut.stored > 0) {
+    if (hut?.ready && hut.hunting) {
+      // These two places stay clear of a builder, hunter and carrier at the lodge.
+      for (const [stock, goods, dx] of [[hut.stored, 'meat', -0.30], [hut.peltStored, 'pelt', 0.02]]) {
+        if (!(stock > 0)) continue;
+        const x = buildingPoint.x + scale * dx, y = buildingPoint.y - scale * 0.28;
+        commands.push({ type: 'fillCircle', role: 'stockpile-background', x, y, radius: scale * 0.18, fillStyle: '#30251d' });
+        commands.push({ type: 'fillCircle', role: 'stockpile', sourceId: building.id, sprite: goods,
+          x, y, radius: scale * 0.15, fillStyle: goods === 'meat' ? '#d86749' : '#ecc78c' });
+      }
+    } else if (hut?.ready && hut.stored > 0) {
       commands.push({
-        type: 'fillCircle', role: 'stockpile', sprite: hut.hunting ? 'meat' : hut.fishery ? 'fish' : hut.quarry ? 'stone' : 'logs', sourceId: building.id,
+        type: 'fillCircle', role: 'stockpile', sprite: hut.fishery ? 'fish' : hut.quarry ? 'stone' : 'logs', sourceId: building.id,
         x: buildingPoint.x + size * 0.34, y: buildingPoint.y + size * 0.31,
         radius: scale * 0.19, fillStyle: '#bb8d53',
       });
@@ -210,6 +219,7 @@ export function buildWorldRenderCommands(projection, {
       sourceId: person.id,
       visibleState: person.visibleState ?? null,
       ...(actor ? { sprite: actor.phase === 'FELLING' ? 'felling' : ROLE_SPRITES[actor.role] ?? 'settler', carrying: actor.carrying } : {}),
+      ...(actor?.carryingPelt ? { carryingPelt: true } : {}),
       fillStyle: colors.person,
       x: personPoint.x,
       y: personPoint.y,
@@ -258,7 +268,13 @@ export function executeWorldRenderCommands(ctx, commands, { width, height } = {}
         break;
       case 'fillCircle':
         if (command.sprite && drawSettlementSprite(context, command.sprite, command.x, command.y, command.radius * 2)) {
-          if (command.carrying) drawSettlementSprite(context, command.carrying === 'wood' ? 'logs' : command.carrying, command.x + command.radius / 2, command.y + command.radius / 3, command.radius);
+          const { carrying, x, y, radius } = command;
+          if (carrying === 'meat' || carrying === 'pelt') {
+            drawSettlementSprite(context, carrying, x + radius * 0.90, y + radius * 0.20, radius * 1.35);
+            if (command.carryingPelt) drawSettlementSprite(context, 'pelt', x - radius * 0.90, y + radius * 0.20, radius * 1.35);
+          } else if (carrying) {
+            drawSettlementSprite(context, carrying === 'wood' ? 'logs' : carrying, x + radius / 2, y + radius / 3, radius);
+          }
           break;
         }
         if (command.fillStyle) context.fillStyle = command.fillStyle;

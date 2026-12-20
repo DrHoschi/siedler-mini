@@ -1,8 +1,13 @@
 // A mobile-sized sheet of frames from the project's building, character and tree atlases.
 const SPRITE_INDEX = Object.freeze({ hq: 0, hut: 1, tree: 2, stump: 3, lumberjack: 4, felling: 5, carrier: 6, builder: 7, settler: 8, logs: 9, quarry: 10, rock: 11, miner: 12, stone: 13, fishhut: 14, fisher: 15, fish: 16, pond: 17, deer: 18, hunterhut: 19, hunter: 20, meat: 21 });
 const DETAIL_FRAMES = Object.freeze({ fawn: 'deer', youngDeer: 'deer', foresterhut: 'hut', forester: 'settler' });
+const ICON_FILES = Object.freeze({
+  smallHouse: 'buildings/b.house_small.png',
+  mediumHouse: 'buildings/b.house_middle.png',
+  pelt: 'resources/pelt.png',
+});
 let sheet;
-const houseImages = new Map();
+const iconImages = new Map();
 
 // Small, high-contrast shapes stay legible on a 40 px mobile map cell.
 // Paths use the same local 32-unit square for each sprite at every zoom.
@@ -68,16 +73,15 @@ export function drawSettlementSprite(ctx, name, x, y, size) {
     drawSpriteDetail(ctx, name, x, y, size);
     return true;
   }
-  if (name === 'smallHouse' || name === 'mediumHouse') {
-    if (!houseImages.has(name)) {
+  if (ICON_FILES[name]) {
+    if (!iconImages.has(name)) {
       const img = new Image();
-      const filename = name === 'smallHouse' ? 'b.house_small.png' : 'b.house_middle.png';
-      img.src = new URL('../../assets/icons/buildings/' + filename, import.meta.url).href;
-      houseImages.set(name, img);
+      img.src = new URL('../../assets/icons/' + ICON_FILES[name], import.meta.url).href;
+      iconImages.set(name, img);
     }
-    const house = houseImages.get(name);
-    if (!house.complete || !house.naturalWidth) return false;
-    ctx.drawImage(house, x - size / 2, y - size / 2, size, size);
+    const icon = iconImages.get(name);
+    if (!icon.complete || !icon.naturalWidth) return false;
+    ctx.drawImage(icon, x - size / 2, y - size / 2, size, size);
     return true;
   }
   if (!sheet) {

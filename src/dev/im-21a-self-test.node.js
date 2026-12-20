@@ -7,7 +7,7 @@ const [html, css, hud] = await Promise.all([
   readFile(new URL('../ui/runtime-hud-projection.js', import.meta.url), 'utf8'),
 ]);
 
-for (const id of ['hud-wood', 'hud-stone', 'hud-gold', 'hud-population']) {
+for (const id of ['hud-wood', 'hud-stone', 'hud-meat', 'hud-pelt', 'hud-fish', 'hud-gold', 'hud-population']) {
   assert.match(html, new RegExp(`id=["']${id}["']`), `missing compact HUD field ${id}`);
 }
 assert.match(html, /data-player-entry="build"/);
