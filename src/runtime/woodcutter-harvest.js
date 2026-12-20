@@ -1,3 +1,4 @@
+import { advanceWildlife } from './wildlife.js';
 import { WORKPLACES } from '../domain/construction-sites.js';
 import { BuildingWorkAreaAuthority } from '../domain/building-work-area-authority.js';
 import { ConstructionCompletionIntegration } from '../domain/construction-completion-integration.js';
@@ -166,6 +167,7 @@ export function advanceWoodcutters(composition, dtMs) {
   let owners = composition.authoritative;
   if (!isFounderSettlement(owners)) return composition;
   const buildings = Object.values(owners.domains.buildings.snapshot().items).filter(b => b.lifecycle?.state === 'EXISTS');
+  advanceWildlife(owners, buildings, dtMs);
   const huts = buildings.filter(b => WORKPLACES[b.identity?.definitionId]);
   if (!huts.length) return composition;
   const blocked = new Set(buildings.map(b => key(b.position)));

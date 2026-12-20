@@ -142,7 +142,7 @@ export function createPlayerWorkAreaIntegration({
     buildingId = id;
     original = cloneArea(projection.area);
     draft = cloneArea(projection.area);
-    bounds = createAuthority(runtime).capability(id).definitionId === 'FORESTER'
+    bounds = ['FORESTER', 'HUNTER'].includes(createAuthority(runtime).capability(id).definitionId)
       ? runtime.getActiveRuntimeComposition().authoritative.map.dimensions() : null;
     setHidden(radiusControls, !bounds);
     if (bounds && !projection.area.valid) resizeArea(draft.radius);

@@ -1,3 +1,4 @@
+import { deerStage, wildlifeTime } from '../domain/wildlife.js';
 import { FORESTER, treeStage } from '../domain/forester.js';
 import { FORESTRY, QUARRY, FISHERY, HUNTING } from '../domain/extraction-sites.js';
 import { ProductionCycleTimeContract as Time } from '../domain/production-cycle-time-contract.js';
@@ -563,8 +564,26 @@ function validateExtraction(snapshot, collector, site) {
   const onMap = p => Number.isFinite(p?.x) && Number.isFinite(p?.y)
     && p.x >= 0 && p.x < dimensions?.width && p.y >= 0 && p.y < dimensions?.height;
   const standingTargets = new Set();
+  const now = wildlifeTime(entities, snapshot.map?.mapId);
+  if (site === HUNTING && (!Number.isFinite(now) || now < 0)) {
+    collector.add('INVALID_WILDLIFE_TIME', 'world.state.entities.' + snapshot.map?.mapId + '.metadata.wildlifeMs');
+  }
 
   for (const tree of Object.values(entities).filter(entity => entity?.kind === site.sourceKind)) {
+    if (site === HUNTING) {
+      const { state, bornAtMs, vacantAtMs, habitat } = tree;
+      const validTime = time => Number.isFinite(time) && time >= 0 && time <= now;
+      // Older settlements have adults and harvested animals without timestamps.
+      const stage = bornAtMs === undefined ? 'ALIVE' : deerStage(now - bornAtMs);
+      if (!onMap(tree.position) || (habitat !== undefined && !onMap(habitat))
+        || (bornAtMs !== undefined && !validTime(bornAtMs))
+        || (state === 'HARVESTED' ? stage !== 'ALIVE' : stage !== state)
+        || (vacantAtMs !== undefined && (!validTime(vacantAtMs) || state !== 'HARVESTED'
+          || !snapshot.authoritative?.settlementFences?.production?.includes?.(HUNTING.receipt + tree.id)))) {
+        collector.add('INVALID_DEER', `world.state.entities.${tree.id}`);
+      }
+      continue;
+    }
     if (site === FORESTRY && ['SAPLING', 'YOUNG'].includes(tree.state)) {
       const hut = buildings[tree.plantedAtHut];
       const elapsed = hut?.forestTimeMs ?? 0;

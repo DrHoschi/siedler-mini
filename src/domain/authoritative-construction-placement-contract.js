@@ -1,3 +1,5 @@
+import { isLivingDeer } from './wildlife.js';
+
 function deepFreeze(value) {
   if (value == null || typeof value !== 'object' || Object.isFrozen(value)) return value;
   for (const child of Object.values(value)) deepFreeze(child);
@@ -119,7 +121,7 @@ export class AuthoritativeConstructionPlacementContract {
     });
 
     const occupiedSource = Object.values(this.#world?.snapshot().entities ?? {}).find(record => {
-      if (record.kind !== 'pond' && !(record.kind === 'deer' && record.state === 'ALIVE') && !(record.kind === 'tree' && record.state !== 'FELLED') && !(record.kind === 'outcrop' && record.state === 'AVAILABLE')) return false;
+      if (record.kind !== 'pond' && !isLivingDeer(record) && !(record.kind === 'tree' && record.state !== 'FELLED') && !(record.kind === 'outcrop' && record.state === 'AVAILABLE')) return false;
       const grid = worldToGrid(mapSnapshot.map, record.position);
       return grid.x === cell.grid.x && grid.y === cell.grid.y;
     });

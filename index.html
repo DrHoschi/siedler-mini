@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#171b20">
   <meta name="robots" content="noindex,nofollow">
-  <title>Neue Siedler – Försterhütte</title>
+  <title>Neue Siedler – Wildnachwuchs</title>
   <link rel="stylesheet" href="src/ui/app.css?v=jagd-1">
 </head>
 <body>
@@ -37,7 +37,7 @@
       <div class="player-system-card">
         <span class="player-system-kicker">Neue Siedler</span>
         <h1>Siedlung beginnen</h1>
-        <p>Baue eine Försterhütte und wähle für einen zugezogenen Siedler den Beruf „Förster“. Er pflanzt neue Bäume für den Holzfäller.</p>
+        <p>Tippe die Jägerhütte an und beobachte den Nachwuchs. Kitze und Jungtiere sind geschützt. Der Jäger wartet, bis das Reh ausgewachsen ist.</p>
         <div class="player-system-actions">
           <button type="button" data-system-action="NEW_GAME">Neues Spiel</button>
           <button type="button" data-system-action="CONTINUE">Weiterspielen</button>
@@ -68,6 +68,7 @@
         <p>Tippe Gebäude oder Bewohner an, um Details zu sehen. Unter „Bauen“ wählst du ein Gebäude und anschließend den Zielort in der Welt. Die Siedlungsübersicht zeigt Bevölkerung, Wohnraum und Gold.</p>
         <p>Der siebte Siedler zieht von selbst ins kleine Wohnhaus ein. Baue ein mittleres Wohnhaus mit 4 Holz und 2 Stein. Dort kannst du den achten Siedler einladen. Er zählt ab seiner Ankunft.</p>
         <p>Unter „Siedlung“ kannst du die Zugezogenen auswählen. Jede Hütte hat einen Arbeitsplatz. Bei einem Berufswechsel beendet der Siedler zuerst seinen Auftrag.</p>
+        <p>Die Jägerhütte kostet 3 Holz und 1 Stein. Über ◎ stellst du den Arbeitsbereich ein. Hat der Jäger Fleisch zur Hütte gebracht, erscheint nach 12 Spielsekunden ein Kitz auf einer freien Lichtung. Nach 10 Sekunden wird es zum Jungtier, nach weiteren 10 ist es ausgewachsen.</p>
         <p>Die Försterhütte kostet 2 Holz und 1 Stein. Tippe auf die Hütte und dann auf ◎. Ziehe den Kreis in das Gebiet des Holzfällers und stelle die Größe mit − und + ein. Nach 10 Sekunden wird ein Setzling zum Jungbaum. Erst nach insgesamt 25 Spielsekunden darf der Holzfäller ihn fällen.</p>
         <button type="button" data-system-action="HELP">Schließen</button>
       </div>
@@ -120,6 +121,15 @@
             <button type="button" data-context-action="SET_PROFESSION" data-profession="GENERAL_RESIDENT"></button>
           </div>
         </details>
+        <div class="hunting-ground" data-context-wildlife hidden>
+          <div class="herd-counts" aria-label="Wild im Arbeitsbereich">
+            <span>Kitze <b data-deer="fawns"></b></span>
+            <span>Jungtiere <b data-deer="young"></b></span>
+            <span>Ausgewachsen <b data-deer="adults"></b></span>
+          </div>
+          <span data-deer="label"></span>
+          <progress aria-label="Nächste Entwicklung im Jagdgebiet" max="1" hidden></progress>
+        </div>
         <div class="context-panel-details" data-context-details></div>
         <div class="context-panel-block" data-context-block hidden></div>
         <div class="context-panel-technical" data-context-technical></div>

@@ -50,7 +50,8 @@ export function buildWorldRenderCommands(projection, {
   buildingSize = 18,
   personRadius = 5,
   palette = DEFAULT_PALETTE,
-  woodcutting = null
+  woodcutting = null,
+  wildlifeFocusId = null
 } = {}) {
   if (!projection || typeof projection !== 'object') throw new TypeError('projection required');
   if (!projection.map || projection.map.kind !== 'map') throw new TypeError('projection.map required');
@@ -106,8 +107,20 @@ export function buildWorldRenderCommands(projection, {
       continue;
     }
     if (tree.kind === 'deer') {
-      commands.push({ type: 'fillCircle', role: 'wildlife', sourceId: tree.id, sprite: 'deer',
-        ...point(tree.position, scale, originOffset), radius: scale * 0.36, fillStyle: '#ab7950' });
+      const sprite = tree.state === 'FAWN' ? 'fawn' : tree.state === 'YOUNG' ? 'youngDeer' : 'deer';
+      const radius = scale * (sprite === 'fawn' ? 0.225 : sprite === 'youngDeer' ? 0.29 : 0.36);
+      const center = point(tree.position, scale, originOffset);
+      // A subtle halo links the selected lodge's countdown to this animal.
+      if (tree.id === wildlifeFocusId) {
+        const y = center.y + (0.36 * scale - radius);
+        commands.push({ type: 'fillCircle', role: 'wildlife-highlight',
+          x: center.x, y, radius: scale * 0.37, fillStyle: 'rgba(207,239,144,.90)' });
+        commands.push({ type: 'fillCircle', role: 'wildlife-highlight',
+          x: center.x, y, radius: scale * 0.33, fillStyle: '#41593a' });
+      }
+      // Keep the hooves on the same spot as the deer grows.
+      commands.push({ type: 'fillCircle', role: 'wildlife', sourceId: tree.id, sprite,
+        x: center.x, y: center.y + (0.36 * scale - radius), radius, fillStyle: '#ab7950' });
       continue;
     }
     if (tree.kind === 'tree' && (tree.state === 'SAPLING' || tree.state === 'YOUNG')) {
@@ -167,13 +180,13 @@ export function buildWorldRenderCommands(projection, {
   for (const person of sortById(projection.persons)) {
     const personPoint = point(person.position, scale, originOffset);
     const actor = woodcutting?.persons.get(person.id);
-    // Keep the house or forester hut tappable when workers are at its center.
+    // Keep houses and work area controls tappable when workers are at its center.
     // The sprite and hit area use the same offset. Simulation positions stay unchanged.
-    if ((actor?.role === 'BUILDER' || actor?.role === 'FORESTER') && projection.buildings.some(building =>
-      (woodcutting.houses.get(building.id)?.ready || woodcutting.huts.get(building.id)?.forester)
+    if (['BUILDER', 'FORESTER', 'HUNTER'].includes(actor?.role) && projection.buildings.some(building =>
+      (woodcutting.houses.get(building.id)?.ready || woodcutting.huts.get(building.id)?.forester || woodcutting.huts.get(building.id)?.hunting)
         && building.position.x === person.position.x
         && building.position.y === person.position.y)) {
-      personPoint.x += (actor.role === 'FORESTER' ? 0.34 : -0.34) * scale;
+      personPoint.x += (actor.role === 'BUILDER' ? -0.34 : 0.34) * scale;
       personPoint.y += 0.30 * scale;
     }
     commands.push({

@@ -147,6 +147,7 @@ function buildingProjection(selected, authoritative) {
     definitionId: selected.definitionId ?? null,
     primaryStatus,
     canInviteResident: invitation,
+    wildlife: hut?.wildlife,
     primaryStatusLabel: incoming ? 'Auf dem Weg' : invitation ? 'Einzug möglich'
       : medium && housing?.occupancy ? 'Bewohnt' : hut?.action ?? lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
     blockingReason: null,
@@ -166,7 +167,8 @@ function buildingProjection(selected, authoritative) {
 }
 
 function personProjection(selected, authoritative) {
-  const actor = projectWoodcuttingView(authoritative)?.persons.get(selected.id);
+  const scene = projectWoodcuttingView(authoritative);
+  const actor = scene?.persons.get(selected.id);
   const profession = professionView(authoritative, selected.id);
   const home = findHomeAssignment(authoritative, selected.id);
   const workforce = findWorkforceForPerson(authoritative, selected.id);
@@ -187,6 +189,7 @@ function personProjection(selected, authoritative) {
     kind: 'person',
     id: selected.id,
     profession,
+    wildlife: actor?.role === 'HUNTER' ? scene.huts.get(authoritative.domains.units.get(selected.id)?.hunting?.buildingId)?.wildlife : null,
     title: profession?.label ?? SPECIALIST_NAMES[actor?.role] ?? 'Bewohner',
     definitionId: null,
     primaryStatus,
@@ -266,6 +269,20 @@ function renderPanel(projection, panel) {
   const technical = panel.querySelector('[data-context-technical]');
   const inviteButton = panel.querySelector('[data-context-action="INVITE_RESIDENT"]');
   if (inviteButton) inviteButton.hidden = !selected.canInviteResident;
+  const wildlife = panel.querySelector('[data-context-wildlife]');
+  if (wildlife) {
+    const info = selected.wildlife;
+    wildlife.hidden = !info;
+    if (info) {
+      for (const key of ['fawns', 'young', 'adults', 'label']) {
+        const node = wildlife.querySelector(`[data-deer="${key}"]`);
+        if (node.textContent !== String(info[key])) node.textContent = info[key];
+      }
+      const bar = wildlife.querySelector('progress');
+      bar.hidden = info.fraction === null;
+      bar.value = info.fraction ?? 0;
+    }
+  }
   if (kind) kind.textContent = selected.profession?.name ?? (selected.kind === 'building' ? 'Gebäude' : 'Person');
   if (title) title.textContent = selected.title;
   if (subtitle) subtitle.textContent = selected.profession ? '' : selected.kind === 'building' ? (selected.definitionId ?? '') : 'Bewohner';

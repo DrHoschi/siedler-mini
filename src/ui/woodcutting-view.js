@@ -1,3 +1,5 @@
+import { projectHuntingGround } from './wildlife-view.js';
+import { isLivingDeer } from '../domain/wildlife.js';
 import { RESIDENTIAL_SITES } from '../domain/residential-sites.js';
 import { WORKPLACES } from '../domain/construction-sites.js';
 
@@ -21,7 +23,7 @@ const FISHER_ACTIONS = Object.freeze({
 });
 
 const HUNTER_ACTIONS = Object.freeze({
-  TO_GAME: 'Jäger sucht Wild auf', HUNTING: 'Jäger jagt',
+  TO_GAME: 'Jäger geht zum Reh', HUNTING: 'Jäger jagt ein ausgewachsenes Reh',
   RETURNING: 'Jäger bringt die Beute zur Hütte', IDLE: 'Jäger wartet auf Wild im Arbeitsbereich',
 });
 
@@ -71,7 +73,8 @@ function projectTransport(owners) {
 export function projectWoodcuttingView(owners) {
   const units = Object.values(owners.domains.units.snapshot().items);
   if (!units.some(unit => unit.residentOrigin === 'NEW_GAME_FOUNDER')) return null;
-  const trees = Object.values(owners.world.snapshot().entities).filter(entity => entity.kind === 'tree' || entity.kind === 'outcrop' || entity.kind === 'pond' || (entity.kind === 'deer' && entity.state === 'ALIVE'));
+  const entities = owners.world.snapshot().entities;
+  const trees = Object.values(entities).filter(entity => entity.kind === 'tree' || entity.kind === 'outcrop' || entity.kind === 'pond' || isLivingDeer(entity));
   const transport = projectTransport(owners);
   const persons = new Map(units.map(unit => {
     const role = owners.workforceProfiles.find(profile => profile.personId === unit.id)?.specialization;
@@ -131,7 +134,11 @@ export function projectWoodcuttingView(owners) {
       const mature = planted.filter(tree => tree.state === 'STANDING').length;
       growth = { growing: saplings + young, label: `Setzlinge ${saplings} · Jungbäume ${young} · Reif ${mature}` };
     }
-    huts.set(id, { id, ready, forester, growth, quarry: site.building === 'QUARRY', fishery: site.building === 'FISHER', hunting: site.building === 'HUNTER', name, goods, worker, staffed: Boolean(work), action, stored, delivered: transport.deposits.get(id) ?? 0 });
+    const wildlife = ready && site.building === 'HUNTER' ? projectHuntingGround(owners, building, entities) : null;
+    if (wildlife && !wildlife.adults && (wildlife.fawns || wildlife.young) && work?.phase === 'IDLE' && !shipment && !stored) {
+      action = 'Jäger wartet auf ausgewachsenes Wild';
+    }
+    huts.set(id, { id, ready, forester, growth, wildlife, quarry: site.building === 'QUARRY', fishery: site.building === 'FISHER', hunting: site.building === 'HUNTER', name, goods, worker, staffed: Boolean(work), action, stored, delivered: transport.deposits.get(id) ?? 0 });
   }
   const delivered = [...huts.values()].filter(hut => hut.hunting).reduce((sum, hut) => sum + hut.delivered, 0);
   const population = owners.populationProjection;
@@ -163,6 +170,9 @@ export function renderWoodcuttingProgress(view, root = document) {
   } else if (house && !house.ready) {
     headline = house.name + ' im Bau';
     detail = house.progress > 0 ? `Bauarbeiter baut · ${Math.round(house.progress * 100)} %` : house.materialLabel;
+  } else if (hut?.wildlife?.fraction != null && (!forest || (forest.ready && forest.staffed && (hut.wildlife.fawns || hut.wildlife.young)))) {
+    headline = hut.wildlife.label;
+    detail = hut.action;
   } else if (forest) {
     headline = forest.ready ? forest.staffed ? forest.action : 'Försterhütte frei' : 'Försterhütte im Bau';
     detail = !forest.ready ? forest.action : forest.staffed ? forest.growth.label

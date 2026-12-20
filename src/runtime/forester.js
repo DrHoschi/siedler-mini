@@ -27,7 +27,8 @@ function plantingGround(owners, worker, blocked) {
       // The lumberjack still needs the old tree ID until the log has reached the hut.
       if (owners.productionSettlementIds.includes('harvest-tree:' + entity.id)) stumps.set(cell(entity.position), entity.id);
       else unavailable.add(cell(entity.position));
-    } else if (['pond', 'outcrop', 'tree'].includes(entity.kind) || (entity.kind === 'deer' && entity.state === 'ALIVE')) {
+    } else if (['pond', 'outcrop', 'tree', 'deer'].includes(entity.kind)) {
+      // Keep the wildlife clearing open while the next fawn is due.
       unavailable.add(cell(entity.position));
     }
   }
