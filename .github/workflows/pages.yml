@@ -32,7 +32,7 @@ jobs:
       - name: Checkout the playable settlement
         uses: actions/checkout@v4
         with:
-          ref: c1291aae2ddf5712d1c78f3d9e8aa595ad1001de
+          ref: a9c77c7080b15b8aa5cf6c374ad30a0d75a9c587
           path: hunting
       - name: Checkout unchanged legacy reference
         uses: actions/checkout@v4
