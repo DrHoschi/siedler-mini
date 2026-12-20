@@ -1,5 +1,4 @@
-import { RESIDENTIAL_SITES } from '../domain/residential-sites.js';
-import { EXTRACTION_SITES } from '../domain/extraction-sites.js';
+import { CONSTRUCTION_SITES } from '../domain/construction-sites.js';
 import { BuildingConstructionProgressTransitionContract as Progress } from '../domain/building-construction-progress-transition-contract.js';
 import { ConstructionCompletionIntegration } from '../domain/construction-completion-integration.js';
 import { ConstructionDemandExistingLogisticsIntegration } from '../domain/construction-demand-existing-logistics-integration.js';
@@ -21,11 +20,6 @@ import { ResidentialBuildingAdmissionContract } from '../domain/residential-buil
 import { ResidentialHousingCapacityOccupancyIntegration } from '../domain/residential-housing-capacity-occupancy-integration.js';
 import { ResidentHousingAssignmentIntegration } from '../domain/resident-housing-assignment-integration.js';
 import { projectAuthoritativePopulation } from '../ui/authoritative-population-projection.js';
-
-const CONSTRUCTION_SITES = {
-  ...EXTRACTION_SITES,
-  ...RESIDENTIAL_SITES,
-};
 
 function openHouse(owners, building, constructionCompletion, capacity) {
   const housingCapability = Housing.defineHousing({

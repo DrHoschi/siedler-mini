@@ -3,8 +3,54 @@ const SPRITE_INDEX = Object.freeze({ hq: 0, hut: 1, tree: 2, stump: 3, lumberjac
 let sheet;
 const houseImages = new Map();
 
+// Small, high-contrast shapes stay legible on a 40 px mobile map cell.
+// Paths use the same local 32-unit square for each sprite at every zoom.
+const paths = new Map();
+function shape(ctx, color, outline) {
+  if (!paths.has(outline)) paths.set(outline, new Path2D(outline));
+  ctx.fillStyle = color;
+  ctx.fill(paths.get(outline));
+}
+
+function drawForestryDetail(ctx, name, x, y, size) {
+  ctx.save();
+  ctx.translate(x - size / 2, y - size / 2);
+  ctx.scale(size / 32, size / 32);
+  if (name === 'sapling') {
+    shape(ctx, '#543a24', 'M3 28L9 23L21 23L29 28L23 31H9Z');
+    shape(ctx, '#ba8044', 'M5 27L10 23H21L25 26L14 28Z');
+    shape(ctx, '#d6be61', 'M14 26V13L19 9L17 16V26Z');
+    shape(ctx, '#669838', 'M16 19Q4 19 1 5Q15 4 16 19M16 14Q16 1 31 1Q29 15 16 14');
+    shape(ctx, '#cef477', 'M1 5Q15 4 16 19L10 12ZM16 14Q16 1 31 1L22 7Z');
+  } else if (name === 'foresterhut') {
+    // Two firs beside the existing thatched hut.
+    for (const [left, height] of [[22, 18], [16, 12]]) {
+      ctx.save();
+      ctx.translate(left, 29 - height);
+      ctx.scale(height / 32, height / 32);
+      shape(ctx, '#46301d', 'M8 20H12V32H8Z');
+      shape(ctx, '#1c442c', 'M10 0L17 12H15L20 20H17L22 26L10 29L-2 26L3 20H0L6 12H3Z');
+      shape(ctx, '#5c9138', 'M10 0L17 12L9 14L18 19L9 21L15 25L0 26L6 19H2L8 12H3Z');
+      shape(ctx, '#b4d359', 'M10 0L9 10L3 12ZM9 11L7 18L1 20ZM7 19L6 24L-1 26Z');
+      ctx.restore();
+    }
+  } else {
+    // Green coat and feathered cap distinguish the forester from other settlers.
+    shape(ctx, '#395e2d', 'M11 13L16 17L21 13L23 23H9Z');
+    shape(ctx, '#80a947', 'M11 13L16 17L14 23H9Z');
+    shape(ctx, '#314e28', 'M3 9L7 6L10 2L19 1L24 5L28 8L22 10L13 8Z');
+    shape(ctx, '#769c44', 'M6 7L10 2L19 1L22 5L15 4Z');
+    shape(ctx, '#dbbd54', 'M21 7L26 0H30L26 5Z');
+  }
+  ctx.restore();
+}
+
 export function drawSettlementSprite(ctx, name, x, y, size) {
   if (typeof Image === 'undefined' || typeof ctx.drawImage !== 'function') return false;
+  if (name === 'sapling') {
+    drawForestryDetail(ctx, name, x, y, size);
+    return true;
+  }
   if (name === 'smallHouse' || name === 'mediumHouse') {
     if (!houseImages.has(name)) {
       const img = new Image();
@@ -22,7 +68,9 @@ export function drawSettlementSprite(ctx, name, x, y, size) {
     sheet.src = new URL('../../assets/hunting-scene.webp', import.meta.url).href;
   }
   if (!sheet.complete || !sheet.naturalWidth) return false;
-  const index = SPRITE_INDEX[name];
+  const frame = name === 'youngTree' ? 'tree' : name === 'foresterhut' ? 'hut' : name === 'forester' ? 'settler' : name;
+  const index = SPRITE_INDEX[frame];
   ctx.drawImage(sheet, index % 4 * 96, Math.floor(index / 4) * 96, 96, 96, x - size / 2, y - size / 2, size, size);
+  if (name === 'foresterhut' || name === 'forester') drawForestryDetail(ctx, name, x, y, size);
   return true;
 }

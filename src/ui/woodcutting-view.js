@@ -1,5 +1,5 @@
 import { RESIDENTIAL_SITES } from '../domain/residential-sites.js';
-import { EXTRACTION_SITES } from '../domain/extraction-sites.js';
+import { WORKPLACES } from '../domain/construction-sites.js';
 
 const WORKER_ACTIONS = Object.freeze({
   TO_TREE: 'Holzfäller geht zum Baum',
@@ -26,6 +26,10 @@ const HUNTER_ACTIONS = Object.freeze({
 });
 
 const SITE_LABELS = {
+  FORESTER: ['Försterhütte', '', {
+    TO_SITE: 'Förster geht zur Pflanzstelle', PLANTING: 'Förster pflanzt einen Baum',
+    RETURNING: 'Förster geht zur Hütte', IDLE: 'Keine freie Pflanzstelle erreichbar',
+  }],
   WOODCUTTER: ['Holzfällerhütte', 'Holz', WORKER_ACTIONS],
   QUARRY: ['Steinbruch', 'Stein', QUARRY_ACTIONS],
   FISHER: ['Fischerhütte', 'Fisch', FISHER_ACTIONS],
@@ -34,7 +38,7 @@ const SITE_LABELS = {
 
 export const SPECIALIST_NAMES = Object.freeze({
   CARRIER: 'Träger', BUILDER: 'Bauarbeiter', LUMBERJACK: 'Holzfäller',
-  QUARRY_WORKER: 'Steinbrucharbeiter', FISHER: 'Fischer', HUNTER: 'Jäger',
+  QUARRY_WORKER: 'Steinbrucharbeiter', FISHER: 'Fischer', HUNTER: 'Jäger', FORESTER: 'Förster',
 });
 
 function projectTransport(owners) {
@@ -71,7 +75,7 @@ export function projectWoodcuttingView(owners) {
   const transport = projectTransport(owners);
   const persons = new Map(units.map(unit => {
     const role = owners.workforceProfiles.find(profile => profile.personId === unit.id)?.specialization;
-    const site = Object.values(EXTRACTION_SITES).find(site => site.worker === role);
+    const site = Object.values(WORKPLACES).find(site => site.worker === role);
     const phase = site && unit[site.activity]?.phase;
     return [unit.id, { role, phase, action: site && SITE_LABELS[site.building][2][phase],
       carrying: phase === 'RETURNING' ? site.resource : transport.cargo.get(unit.id) }];
@@ -81,7 +85,7 @@ export function projectWoodcuttingView(owners) {
   const huts = new Map();
   const buildings = Object.values(owners.domains.buildings.snapshot().items);
   for (const building of buildings) {
-    const site = EXTRACTION_SITES[building.identity?.definitionId];
+    const site = WORKPLACES[building.identity?.definitionId];
     const residence = RESIDENTIAL_SITES[building.identity?.definitionId];
     if (residence) {
       const progress = owners.constructionProgress.find(row => row.buildingId === building.id);
@@ -109,6 +113,8 @@ export function projectWoodcuttingView(owners) {
       action = site.cost.stone ? 'Baustelle wartet auf Holz und Stein' : 'Baustelle wartet auf Bauholz';
       if (builder) action = 'Bauarbeiter geht zur Baustelle';
       if (progress?.progress > 0) action = `Bauarbeiter baut · ${Math.round(progress.progress * 100)} %`;
+    } else if (work?.blocked) {
+      action = 'Weg zur Försterhütte versperrt';
     } else if (shipment) {
       action = shipment.carrying ? `Träger bringt ${goods} zum Rathaus` : `Träger holt ${goods} ab`;
     } else if (stored) {
@@ -116,7 +122,16 @@ export function projectWoodcuttingView(owners) {
     } else {
       action = actions[work?.phase] ?? `Wartet auf freien ${worker}`;
     }
-    huts.set(id, { id, ready, quarry: site.building === 'QUARRY', fishery: site.building === 'FISHER', hunting: site.building === 'HUNTER', name, goods, worker, staffed: Boolean(work), action, stored, delivered: transport.deposits.get(id) ?? 0 });
+    const forester = site.building === 'FORESTER';
+    let growth;
+    if (forester) {
+      const planted = trees.filter(tree => tree.plantedAtHut === id);
+      const saplings = planted.filter(tree => tree.state === 'SAPLING').length;
+      const young = planted.filter(tree => tree.state === 'YOUNG').length;
+      const mature = planted.filter(tree => tree.state === 'STANDING').length;
+      growth = { growing: saplings + young, label: `Setzlinge ${saplings} · Jungbäume ${young} · Reif ${mature}` };
+    }
+    huts.set(id, { id, ready, forester, growth, quarry: site.building === 'QUARRY', fishery: site.building === 'FISHER', hunting: site.building === 'HUNTER', name, goods, worker, staffed: Boolean(work), action, stored, delivered: transport.deposits.get(id) ?? 0 });
   }
   const delivered = [...huts.values()].filter(hut => hut.hunting).reduce((sum, hut) => sum + hut.delivered, 0);
   const population = owners.populationProjection;
@@ -140,6 +155,7 @@ export function renderWoodcuttingProgress(view, root = document) {
   if (!view) return;
   const hut = Array.from(view.huts.values()).filter(site => site.hunting).at(-1);
   const house = Array.from(view.houses.values()).at(-1);
+  const forest = Array.from(view.huts.values()).filter(site => site.forester).at(-1);
   let headline, detail;
   if (view.incoming) {
     headline = view.movedIn ? 'Der achte Siedler ist unterwegs' : 'Ein Siedler zieht zu';
@@ -147,6 +163,10 @@ export function renderWoodcuttingProgress(view, root = document) {
   } else if (house && !house.ready) {
     headline = house.name + ' im Bau';
     detail = house.progress > 0 ? `Bauarbeiter baut · ${Math.round(house.progress * 100)} %` : house.materialLabel;
+  } else if (forest) {
+    headline = forest.ready ? forest.staffed ? forest.action : 'Försterhütte frei' : 'Försterhütte im Bau';
+    detail = !forest.ready ? forest.action : forest.staffed ? forest.growth.label
+      : view.movedIn ? 'Unter „Siedlung“ den Beruf Förster wählen' : 'Für den ersten Zuzug ein kleines Wohnhaus bauen';
   } else if (house) {
     detail = view.housingLabel;
     if (view.eighth) {

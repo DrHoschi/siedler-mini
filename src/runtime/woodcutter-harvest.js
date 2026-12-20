@@ -1,17 +1,17 @@
-import { EXTRACTION_SITES } from '../domain/extraction-sites.js';
+import { WORKPLACES } from '../domain/construction-sites.js';
 import { BuildingWorkAreaAuthority } from '../domain/building-work-area-authority.js';
 import { ConstructionCompletionIntegration } from '../domain/construction-completion-integration.js';
 import { OperationalBuildingAdmissionContract } from '../domain/operational-building-admission-contract.js';
 import { OperationalBuildingWorkforceRequirementEligibilityContract as WorkforceEligibility } from '../domain/operational-building-workforce-requirement-eligibility-contract.js';
 import { OperationalBuildingWorkforceAssignmentIntegration as WorkforceAssignment } from '../domain/operational-building-workforce-assignment-integration.js';
 import { settleExtractedResource } from '../domain/harvested-wood-output.js';
-import { findWorkerRoute } from './worker-route.js';
-import { DirectTargetMovementExecution } from '../transport/direct-target-movement-execution.js';
+import { findWorkerRoute, walkWorker } from './worker-route.js';
+import { FORESTER } from '../domain/forester.js';
+import { advanceForester, growTrees } from './forester.js';
 import { seedStartingForest, seedStartingOutcrops, seedFishingWater, seedStartingWildlife } from '../world/starting-forest.js';
 import { StableIdAllocator } from '../world/stable-id.js';
 import { withUpdatedOwners } from './update-authoritative-owners.js';
 
-const WALK_CELLS_PER_SECOND = 2;
 const founderWorlds = new WeakMap();
 
 function isFounderSettlement(owners) {
@@ -109,33 +109,6 @@ function chooseTarget(owners, hut, worker, area, blocked, site) {
   return null;
 }
 
-function walk(owners, worker, work, destination, blocked, dtMs) {
-  const returning = work.phase === 'RETURNING' || Boolean(work.bank);
-  let path = work.path || [];
-  const destKey = key(destination);
-  if (!path.length || path.some(point => blocked.has(key(point)) && !(returning && key(point) === destKey))) {
-    path = findWorkerRoute(owners.map, blocked, worker.position, destination, returning);
-  }
-  if (!path) return { position: worker.position, path: null, arrived: false };
-  let position = worker.position;
-  let budget = WALK_CELLS_PER_SECOND * dtMs / 1000;
-  let index = 0;
-  while (budget > 0 && index < path.length) {
-    const target = path[index];
-    const length = distance(position, target);
-    if (length > 0) {
-      const movement = DirectTargetMovementExecution.advance({
-        unitId: worker.id, state: 'MOVING', currentPosition: position, targetPosition: target,
-      }, budget);
-      position = movement.currentPosition;
-      budget -= length;
-      if (movement.state === 'MOVING') break;
-    }
-    index++;
-  }
-  return { position, path: path.slice(index), arrived: index === path.length };
-}
-
 function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
   const area = workArea(owners, hut);
   const work = worker[site.activity];
@@ -166,7 +139,7 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
     return owners;
   }
   if (returning && (source.state !== site.exhausted || source[site.harvestedBy] !== worker.id || source.sourceBuildingId !== hut.id)) return owners;
-  const step = walk(owners, worker, work, returning ? hut.position : work.bank ?? source.position, blocked, dtMs);
+  const step = walkWorker(owners, worker, work, returning ? hut.position : work.bank ?? source.position, blocked, dtMs);
   if (!step.path) {
     if (!returning) writeActivity(site, owners, worker, idle(hut.id, site));
   } else if (!step.arrived) {
@@ -193,13 +166,14 @@ export function advanceWoodcutters(composition, dtMs) {
   let owners = composition.authoritative;
   if (!isFounderSettlement(owners)) return composition;
   const buildings = Object.values(owners.domains.buildings.snapshot().items).filter(b => b.lifecycle?.state === 'EXISTS');
-  const huts = buildings.filter(b => EXTRACTION_SITES[b.identity?.definitionId]);
+  const huts = buildings.filter(b => WORKPLACES[b.identity?.definitionId]);
   if (!huts.length) return composition;
   const blocked = new Set(buildings.map(b => key(b.position)));
   for (const hut of huts) {
-    const site = EXTRACTION_SITES[hut.identity.definitionId];
+    const site = WORKPLACES[hut.identity.definitionId];
     const progress = owners.constructionProgress.find(row => row.buildingId === hut.id);
     if (progress?.state !== 'COMPLETED') continue;
+    if (site === FORESTER) growTrees(owners, hut, dtMs);
     if (!owners.workforceBindings.some(row => row.buildingId === hut.id)) owners = bindWorker(owners, hut, progress, site);
     const binding = owners.workforceBindings.find(row => row.buildingId === hut.id);
     if (!binding) continue;
@@ -207,7 +181,8 @@ export function advanceWoodcutters(composition, dtMs) {
     if (!workerState) continue;
     const worker = owners.domains.units.get(workerState.personId);
     if (owners.workforceProfiles.find(p => p.personId === worker.id)?.specialization !== site.worker) continue;
-    owners = advanceWorker(owners, hut, worker, dtMs, blocked, site);
+    if (site === FORESTER) advanceForester(owners, hut, worker, workArea(owners, hut), blocked, dtMs);
+    else owners = advanceWorker(owners, hut, worker, dtMs, blocked, site);
   }
   return owners === composition.authoritative ? composition : Object.freeze({ ...composition, authoritative: owners });
 }

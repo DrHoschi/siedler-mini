@@ -1,11 +1,11 @@
-import { EXTRACTION_SITES } from '../domain/extraction-sites.js';
+import { WORKPLACES } from '../domain/construction-sites.js';
 import { PersonWorkforceProfileContract as Profile } from '../domain/person-workforce-profile-contract.js';
 import { WorkforceAssignmentStateContract as Workforce } from '../domain/workforce-assignment-state-contract.js';
 import { CarrierContract } from '../transport/carrier-contract.js';
 import { NEW_GAME_ECONOMY_BASELINE } from './new-game-economy-composition.js';
 import { withUpdatedOwners } from './update-authoritative-owners.js';
 
-const sites = Object.values(EXTRACTION_SITES);
+const sites = Object.values(WORKPLACES);
 const roles = new Map([
   ['GENERAL_RESIDENT', null], ['CARRIER', 'CAN_SIMPLE_TRANSPORT'], ['BUILDER', 'CAN_BUILD'],
   ...sites.map(site => [site.worker, site.capability]),

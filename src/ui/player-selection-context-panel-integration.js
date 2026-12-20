@@ -131,7 +131,8 @@ function buildingProjection(selected, authoritative) {
     : selected.visibleState ?? housing?.status ?? workforce[0]?.assignment?.availability ?? null;
 
   const details = [];
-  if (hut?.ready) details.push(hut.staffed ? hut.worker + ' zugewiesen' : 'Arbeitsplatz frei', `${hut.goods} vor Ort ${hut.stored}`, `An das Rathaus geliefert ${hut.delivered}`);
+  if (hut?.ready && hut.forester) details.push(hut.growth.label, hut.staffed ? 'Förster zugewiesen' : 'Arbeitsplatz frei');
+  else if (hut?.ready) details.push(hut.staffed ? hut.worker + ' zugewiesen' : 'Arbeitsplatz frei', `${hut.goods} vor Ort ${hut.stored}`, `An das Rathaus geliefert ${hut.delivered}`);
   const received = scene?.arrivals.get(selected.id + '/wood') ?? 0;
   if (hq) details.push(`Holz geliefert ${received}`, `Fleisch geliefert ${scene.arrivals.get(selected.id + '/meat') ?? 0}`, `Fisch geliefert ${scene.arrivals.get(selected.id + '/fish') ?? 0}`, `Stein geliefert ${scene.arrivals.get(selected.id + '/stone') ?? 0}`);
   if (construction) details.push(`Baufortschritt ${Math.round(Number(construction.progress ?? 0) * 100)}%`);
@@ -149,7 +150,8 @@ function buildingProjection(selected, authoritative) {
     primaryStatusLabel: incoming ? 'Auf dem Weg' : invitation ? 'Einzug möglich'
       : medium && housing?.occupancy ? 'Bewohnt' : hut?.action ?? lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
     blockingReason: null,
-    metric: hut?.ready ? `${hut.stored} ${hut.goods} am Lager` : hq ? scene.housingLabel : housing ? `Wohnen ${housing.occupancy}/${housing.capacity}`
+    metric: hut?.ready && hut.forester ? `${hut.growth.growing} im Wachstum`
+      : hut?.ready ? `${hut.stored} ${hut.goods} am Lager` : hq ? scene.housingLabel : housing ? `Wohnen ${housing.occupancy}/${housing.capacity}`
       : construction ? `Bau ${Math.round(Number(construction.progress ?? 0) * 100)}%`
         : null,
     details,

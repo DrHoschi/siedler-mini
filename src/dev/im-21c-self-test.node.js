@@ -13,10 +13,10 @@ import {
 const catalog = projectPlayerBuildingCatalog();
 assert.equal(catalog.source, 'S2D-05-V1-CONTENT');
 assert.deepEqual(catalog.entries.map(entry => entry.contentId), [
-  'b.hq','b.house_small','b.house_middle','b.lumberjack','b.quarry','b.fisher','b.hunter',
+  'b.hq','b.house_small','b.house_middle','b.lumberjack','b.forester','b.quarry','b.fisher','b.hunter',
 ]);
-assert.equal(catalog.entries.length, 7);
-assert.deepEqual(IM21C_SUPPORTED_PLACEMENT_OPTIONS.map(entry => entry.definitionId), ['HQ', 'HOUSE_SMALL', 'HOUSE_MIDDLE', 'WOODCUTTER', 'QUARRY', 'FISHER', 'HUNTER']);
+assert.equal(catalog.entries.length, 8);
+assert.deepEqual(IM21C_SUPPORTED_PLACEMENT_OPTIONS.map(entry => entry.definitionId), ['HQ', 'HOUSE_SMALL', 'HOUSE_MIDDLE', 'WOODCUTTER', 'FORESTER', 'QUARRY', 'FISHER', 'HUNTER']);
 assert.equal(catalog.entries.find(entry => entry.contentId === 'b.house_small').placementSupported, true);
 assert.equal(catalog.entries.some(entry => entry.runtimeDefinitionId === 'STOREHOUSE'), false, 'legacy/transitional STOREHOUSE must not become V1 catalog authority');
 assert.deepEqual(IM16F_BASELINE_BUILDING_OPTIONS.map(entry => entry.definitionId), ['HQ','WOODCUTTER','STOREHOUSE'], 'frozen IM-16F baseline evidence must remain intact');
@@ -35,6 +35,8 @@ const selection = createPlayerBuildingSelectionPlacementActivation({
 });
 assert.equal(selection.select('HQ').status, 'ACTIVATED');
 assert.equal(placementState.definitionId, 'HQ');
+assert.equal(selection.select('FORESTER').status, 'ACTIVATED');
+assert.equal(placementState.definitionId, 'FORESTER');
 assert.equal(selection.select('STOREHOUSE').status, 'REJECTED');
 assert.equal(selection.select('STOREHOUSE').reason, 'BUILDING_OPTION_NOT_AVAILABLE');
 

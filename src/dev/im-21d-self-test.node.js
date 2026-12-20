@@ -18,6 +18,7 @@ function building(domains, definitionId, position) {
 const map = Object.freeze({ width: 12, height: 10 });
 const domains = new CoreDomainStores();
 const woodcutterId = building(domains, 'WOODCUTTER', { x: 5, y: 4 });
+const foresterId = building(domains, 'FORESTER', { x: 7, y: 4 });
 const hqId = building(domains, 'HQ', { x: 2, y: 2 });
 const authority = new BuildingWorkAreaAuthority({ domains, map });
 
@@ -42,9 +43,15 @@ const committed = authority.commit(woodcutterId, { shape: 'circle', cx: 6, cy: 5
 assert.equal(committed.status, 'COMMITTED');
 assert.equal(authority.project(woodcutterId).source, 'AUTHORITATIVE');
 
+assert.equal(authority.capability(foresterId).eligible, true);
+const movedForest = { shape: 'circle', cx: 8, cy: 6, radius: 1.5 };
+assert.equal(authority.commit(foresterId, movedForest).status, 'COMMITTED');
+assert.equal(authority.project(woodcutterId).area.cx, 6, 'the forester has an independent work area');
+
 const persistedDomains = domains.snapshot();
 const restored = new CoreDomainStores({ restoreDomains: persistedDomains });
 const restoredAuthority = new BuildingWorkAreaAuthority({ domains: restored, map });
+assert.deepEqual(restoredAuthority.project(foresterId).area, authority.project(foresterId).area);
 assert.deepEqual(restoredAuthority.project(woodcutterId).area, authority.project(woodcutterId).area, 'Work Area must survive domain Save/Restore state');
 assert.equal(restoredAuthority.project(woodcutterId).source, 'AUTHORITATIVE');
 

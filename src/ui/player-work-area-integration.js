@@ -39,6 +39,21 @@ export function createPlayerWorkAreaIntegration({
   let original = null;
   let draft = null;
   let drag = null;
+  let bounds = null;
+  const radiusControls = workspace.querySelector('[data-workarea-radius]');
+  const maxRadius = () => Math.min(bounds.width, bounds.height) / 2;
+
+  function resizeArea(radius) {
+    const r = Math.max(0.5, Math.min(maxRadius(), radius));
+    // The smallest circle selects one tile, even when starting at a grid intersection.
+    if (r === 0.5) {
+      draft.cx = Math.floor(draft.cx) + 0.5;
+      draft.cy = Math.floor(draft.cy) + 0.5;
+    }
+    draft.radius = r;
+    draft.cx = Math.max(r, Math.min(bounds.width - r, draft.cx));
+    draft.cy = Math.max(r, Math.min(bounds.height - r, draft.cy));
+  }
 
   function selectedBuildingId() {
     const selected = selectionController.getContext()?.selected;
@@ -83,12 +98,18 @@ export function createPlayerWorkAreaIntegration({
     ctx.stroke();
     ctx.restore();
 
+    handle.dataset.singleCell = String(Boolean(bounds && draft.radius === 0.5));
     handle.style.left = `${x}px`;
     handle.style.top = `${y}px`;
     handle.dataset.valid = validation.accepted ? 'true' : 'false';
     setHidden(handle, false);
     const status = workspace.querySelector('[data-workarea-status]');
-    if (status) status.textContent = validation.accepted ? 'Arbeitsbereich gültig' : 'Außerhalb der Weltgrenze';
+    if (bounds && radiusControls) {
+      radiusControls.querySelector('[data-workarea-size]').textContent = 'Radius ' + draft.radius.toLocaleString('de-DE');
+      radiusControls.querySelector('[data-workarea-action="SMALLER"]').disabled = draft.radius <= 0.5;
+      radiusControls.querySelector('[data-workarea-action="LARGER"]').disabled = draft.radius >= maxRadius();
+    }
+    if (status) status.textContent = validation.accepted ? (bounds ? 'Mitte verschieben' : 'Arbeitsbereich gültig') : 'Außerhalb der Weltgrenze';
     const confirm = workspace.querySelector('[data-workarea-action="CONFIRM"]');
     if (confirm) confirm.disabled = !validation.accepted;
   }
@@ -121,6 +142,10 @@ export function createPlayerWorkAreaIntegration({
     buildingId = id;
     original = cloneArea(projection.area);
     draft = cloneArea(projection.area);
+    bounds = createAuthority(runtime).capability(id).definitionId === 'FORESTER'
+      ? runtime.getActiveRuntimeComposition().authoritative.map.dimensions() : null;
+    setHidden(radiusControls, !bounds);
+    if (bounds && !projection.area.valid) resizeArea(draft.radius);
     window.IM21CPlayerBuildCatalogPlacement?.setExternalSurfaceLock?.('IM21D_WORK_AREA');
     editing = true;
     setHidden(contextPanel, true);
@@ -158,6 +183,10 @@ export function createPlayerWorkAreaIntegration({
 
   const onWorkspaceClick = event => {
     const action = event.target instanceof Element ? event.target.closest('[data-workarea-action]')?.dataset?.workareaAction : null;
+    if (editing && bounds && (action === 'SMALLER' || action === 'LARGER')) {
+      resizeArea(draft.radius + (action === 'LARGER' ? 0.5 : -0.5));
+      renderOverlay();
+    }
     if (action === 'CONFIRM') commit();
     if (action === 'CANCEL') cancel();
   };
@@ -176,6 +205,7 @@ export function createPlayerWorkAreaIntegration({
     const scale = rendered.view.cellPixels * rendered.cameraState.zoom;
     draft.cx = drag.start.cx + (event.clientX - drag.x) / scale;
     draft.cy = drag.start.cy + (event.clientY - drag.y) / scale;
+    if (bounds) resizeArea(draft.radius);
     renderOverlay(rendered);
   };
   const onPointerEnd = event => {

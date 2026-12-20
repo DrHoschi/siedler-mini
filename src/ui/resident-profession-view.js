@@ -3,6 +3,7 @@ import { SPECIALIST_NAMES } from './woodcutting-view.js';
 
 const labels = Object.freeze({ ...SPECIALIST_NAMES, GENERAL_RESIDENT: 'Ohne Beruf' });
 const waiting = {
+  FORESTER: 'Wartet auf eine freie Försterhütte',
   CARRIER: 'Wartet auf einen Transportauftrag',
   BUILDER: 'Wartet auf eine Baustelle mit Material',
   LUMBERJACK: 'Wartet auf eine freie Holzfällerhütte',

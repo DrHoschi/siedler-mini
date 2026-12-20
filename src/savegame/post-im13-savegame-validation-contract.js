@@ -1,3 +1,4 @@
+import { FORESTER, treeStage } from '../domain/forester.js';
 import { FORESTRY, QUARRY, FISHERY, HUNTING } from '../domain/extraction-sites.js';
 import { ProductionCycleTimeContract as Time } from '../domain/production-cycle-time-contract.js';
 import { parseStableId } from '../world/stable-id.js';
@@ -564,11 +565,33 @@ function validateExtraction(snapshot, collector, site) {
   const standingTargets = new Set();
 
   for (const tree of Object.values(entities).filter(entity => entity?.kind === site.sourceKind)) {
+    if (site === FORESTRY && ['SAPLING', 'YOUNG'].includes(tree.state)) {
+      const hut = buildings[tree.plantedAtHut];
+      const elapsed = hut?.forestTimeMs ?? 0;
+      const age = elapsed - tree.plantedAtMs;
+      if (!onMap(tree.position) || hut?.identity?.definitionId !== FORESTER.building || !units[tree.plantedBy]
+        || !Number.isFinite(elapsed) || !Number.isFinite(tree.plantedAtMs) || tree.plantedAtMs < 0
+        || age < 0 || tree.state !== treeStage(age)) collector.add('INVALID_TREE', `world.state.entities.${tree.id}`);
+      continue;
+    }
     if (!onMap(tree.position) || ![site.available, site.exhausted].includes(tree.state)) {
       collector.add('INVALID_TREE', `world.state.entities.${tree.id}`);
     }
   }
   for (const unit of Object.values(units)) {
+    if (site === FORESTRY && unit?.planting !== undefined) {
+      const job = unit.planting;
+      const binding = snapshot.authoritative?.workforceBindings?.find?.(row => row?.buildingId === job?.buildingId);
+      const assignment = snapshot.authoritative?.workforceAssignments?.find?.(row => row?.personId === unit.id);
+      if (!job || buildings[job.buildingId]?.identity?.definitionId !== FORESTER.building || !binding
+        || assignment?.availability !== 'ASSIGNED' || assignment.assignmentId !== binding.assignmentId
+        || !onMap(unit.position) || !['IDLE', 'TO_SITE', 'PLANTING', 'RETURNING'].includes(job.phase)
+        || (['TO_SITE', 'PLANTING'].includes(job.phase) && !onMap(job.target))
+        || (job.phase === 'PLANTING' && (!Number.isFinite(job.elapsedMs) || job.elapsedMs < 0 || job.elapsedMs >= FORESTER.plantMs))
+        || (job.path !== undefined && (!Array.isArray(job.path) || !job.path.every(onMap)))) {
+        collector.add('INVALID_FORESTER_ACTIVITY', `domains.units.state.items.${unit.id}.planting`);
+      }
+    }
     const work = unit?.[site.activity];
     if (work === undefined) continue;
     const path = `domains.units.state.items.${unit.id}.${site.activity}`;

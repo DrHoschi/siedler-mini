@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#171b20">
   <meta name="robots" content="noindex,nofollow">
-  <title>Neue Siedler – Berufe</title>
+  <title>Neue Siedler – Försterhütte</title>
   <link rel="stylesheet" href="src/ui/app.css?v=jagd-1">
 </head>
 <body>
@@ -37,7 +37,7 @@
       <div class="player-system-card">
         <span class="player-system-kicker">Neue Siedler</span>
         <h1>Siedlung beginnen</h1>
-        <p>Tippe einen zugezogenen Siedler an und wähle seinen Beruf. Du findest ihn auch unter „Siedlung“.</p>
+        <p>Baue eine Försterhütte und wähle für einen zugezogenen Siedler den Beruf „Förster“. Er pflanzt neue Bäume für den Holzfäller.</p>
         <div class="player-system-actions">
           <button type="button" data-system-action="NEW_GAME">Neues Spiel</button>
           <button type="button" data-system-action="CONTINUE">Weiterspielen</button>
@@ -67,7 +67,8 @@
         <h2>Kurzhilfe</h2>
         <p>Tippe Gebäude oder Bewohner an, um Details zu sehen. Unter „Bauen“ wählst du ein Gebäude und anschließend den Zielort in der Welt. Die Siedlungsübersicht zeigt Bevölkerung, Wohnraum und Gold.</p>
         <p>Der siebte Siedler zieht von selbst ins kleine Wohnhaus ein. Baue ein mittleres Wohnhaus mit 4 Holz und 2 Stein. Dort kannst du den achten Siedler einladen. Er zählt ab seiner Ankunft.</p>
-        <p>Unter „Siedlung“ kannst du die Zugezogenen auswählen. Jede Hütte hat einen Arbeitsplatz. Für einen zweiten Fischer brauchst du eine weitere Fischerhütte. Bei einem Berufswechsel beendet der Siedler zuerst seinen Auftrag.</p>
+        <p>Unter „Siedlung“ kannst du die Zugezogenen auswählen. Jede Hütte hat einen Arbeitsplatz. Bei einem Berufswechsel beendet der Siedler zuerst seinen Auftrag.</p>
+        <p>Die Försterhütte kostet 2 Holz und 1 Stein. Tippe auf die Hütte und dann auf ◎. Ziehe den Kreis in das Gebiet des Holzfällers und stelle die Größe mit − und + ein. Nach 10 Sekunden wird ein Setzling zum Jungbaum. Erst nach insgesamt 25 Spielsekunden darf der Holzfäller ihn fällen.</p>
         <button type="button" data-system-action="HELP">Schließen</button>
       </div>
     </aside>
@@ -115,6 +116,7 @@
             <button type="button" data-context-action="SET_PROFESSION" data-profession="QUARRY_WORKER"></button>
             <button type="button" data-context-action="SET_PROFESSION" data-profession="FISHER"></button>
             <button type="button" data-context-action="SET_PROFESSION" data-profession="HUNTER"></button>
+            <button type="button" data-context-action="SET_PROFESSION" data-profession="FORESTER"></button>
             <button type="button" data-context-action="SET_PROFESSION" data-profession="GENERAL_RESIDENT"></button>
           </div>
         </details>
@@ -143,6 +145,11 @@
       </section>
       <section class="workarea-workspace" data-player-workarea-controls data-ui-region="workarea-controls" hidden aria-hidden="true" aria-label="Arbeitsbereich bearbeiten">
         <div class="workarea-choice"><strong>Arbeitsbereich</strong><span data-workarea-status>Arbeitsbereich gültig</span></div>
+        <div class="workarea-radius" data-workarea-radius hidden>
+          <button type="button" data-workarea-action="SMALLER" aria-label="Arbeitsbereich verkleinern">−</button>
+          <output data-workarea-size aria-live="polite"></output>
+          <button type="button" data-workarea-action="LARGER" aria-label="Arbeitsbereich vergrößern">+</button>
+        </div>
         <div class="workarea-actions">
           <button type="button" data-workarea-action="CONFIRM">Bestätigen</button>
           <button type="button" data-workarea-action="CANCEL">Abbrechen</button>

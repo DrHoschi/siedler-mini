@@ -29,7 +29,7 @@ function sortById(entries) {
   return [...(entries ?? [])].sort((a, b) => String(a?.id ?? '').localeCompare(String(b?.id ?? '')));
 }
 
-const ROLE_SPRITES = Object.freeze({ CARRIER: 'carrier', BUILDER: 'builder', LUMBERJACK: 'lumberjack', QUARRY_WORKER: 'miner', FISHER: 'fisher', HUNTER: 'hunter' });
+const ROLE_SPRITES = Object.freeze({ CARRIER: 'carrier', BUILDER: 'builder', LUMBERJACK: 'lumberjack', FORESTER: 'forester', QUARRY_WORKER: 'miner', FISHER: 'fisher', HUNTER: 'hunter' });
 
 const DEFAULT_PALETTE = Object.freeze({
   worldGround: '#334a35',
@@ -110,6 +110,18 @@ export function buildWorldRenderCommands(projection, {
         ...point(tree.position, scale, originOffset), radius: scale * 0.36, fillStyle: '#ab7950' });
       continue;
     }
+    if (tree.kind === 'tree' && (tree.state === 'SAPLING' || tree.state === 'YOUNG')) {
+      const sapling = tree.state === 'SAPLING';
+      const radius = scale * (sapling ? 0.20 : 0.27);
+      const center = point(tree.position, scale, originOffset);
+      // The base of the trunk stays put as the crown grows.
+      commands.push({
+        type: 'fillCircle', role: 'tree', sourceId: tree.id, sprite: sapling ? 'sapling' : 'youngTree',
+        x: center.x, y: center.y + 0.41 * scale - radius, radius,
+        fillStyle: sapling ? '#c1e86f' : '#89b643',
+      });
+      continue;
+    }
     const rock = tree.kind === 'outcrop';
     const standing = tree.state === 'STANDING' || tree.state === 'AVAILABLE';
     commands.push({
@@ -123,7 +135,7 @@ export function buildWorldRenderCommands(projection, {
     const buildingPoint = point(building.position, scale, originOffset);
     const hut = woodcutting?.huts.get(building.id);
     const house = woodcutting?.houses?.get(building.id);
-    const sprite = woodcutting && (building.definitionId === 'HQ' ? 'hq' : house?.ready ? house.sprite : hut?.ready ? (hut.hunting ? 'hunterhut' : hut.fishery ? 'fishhut' : hut.quarry ? 'quarry' : 'hut') : null);
+    const sprite = woodcutting && (building.definitionId === 'HQ' ? 'hq' : house?.ready ? house.sprite : hut?.ready ? (hut.forester ? 'foresterhut' : hut.hunting ? 'hunterhut' : hut.fishery ? 'fishhut' : hut.quarry ? 'quarry' : 'hut') : null);
     const size = woodcutting ? scale * 0.92 : bSize;
     commands.push({
       type: 'fillRect',
@@ -155,12 +167,13 @@ export function buildWorldRenderCommands(projection, {
   for (const person of sortById(projection.persons)) {
     const personPoint = point(person.position, scale, originOffset);
     const actor = woodcutting?.persons.get(person.id);
-    // Keep a finished house tappable while the builder is still at its center.
+    // Keep the house or forester hut tappable when workers are at its center.
     // The sprite and hit area use the same offset. Simulation positions stay unchanged.
-    if (actor?.role === 'BUILDER' && projection.buildings.some(building =>
-      woodcutting.houses.get(building.id)?.ready && building.position.x === person.position.x
+    if ((actor?.role === 'BUILDER' || actor?.role === 'FORESTER') && projection.buildings.some(building =>
+      (woodcutting.houses.get(building.id)?.ready || woodcutting.huts.get(building.id)?.forester)
+        && building.position.x === person.position.x
         && building.position.y === person.position.y)) {
-      personPoint.x -= 0.34 * scale;
+      personPoint.x += (actor.role === 'FORESTER' ? 0.34 : -0.34) * scale;
       personPoint.y += 0.30 * scale;
     }
     commands.push({

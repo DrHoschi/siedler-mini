@@ -2,6 +2,7 @@ import { parseStableId } from '../world/stable-id.js';
 
 const CAPABILITIES = Object.freeze({
   WOODCUTTER: Object.freeze({ shape: 'circle', defaultRadius: 2.5 }),
+  FORESTER: Object.freeze({ shape: 'circle', defaultRadius: 2.5 }),
   QUARRY: Object.freeze({ shape: 'circle', defaultRadius: 2.5 }),
   FISHER: Object.freeze({ shape: 'circle', defaultRadius: 2.5 }),
   HUNTER: Object.freeze({ shape: 'circle', defaultRadius: 2.5 }),

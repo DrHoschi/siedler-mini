@@ -1,3 +1,4 @@
+import { constructionDefinitionFor } from '../domain/construction-sites.js';
 import { parseStableId, StableIdAllocator } from '../world/stable-id.js';
 import { BuildingStockContract } from '../domain/building-stock-contract.js';
 import { ActiveRuntimeProductionSupplyOrchestration as Supply } from './active-runtime-production-supply-orchestration.js';
@@ -55,10 +56,11 @@ export class ActiveRuntimeProductionLogisticsLoopOrchestration {
       if (demand.metadata.resourceId!==resource.id || demand.metadata.sourceBuildingId!==resource.ownerId || demand.metadata.hqBuildingId!==job.targetId || demand.metadata.resourceTypeId!==job.definitionId) throw new Error('source-bound HQ demand mismatch');
       supply.publishSourceBoundOutputToHq({dispatch,delivery,deliveryCommit,reservationId:reservation.id,workforceState:worker,hqBuildingId:job.targetId,allocateReservationId:()=>ids.next('transport-reservation')});
     } else {
-      if (['WOODCUTTER_CONSTRUCTION', 'QUARRY_CONSTRUCTION', 'FISHER_CONSTRUCTION', 'HUNTER_CONSTRUCTION', 'HOUSE_SMALL_CONSTRUCTION', 'HOUSE_MIDDLE_CONSTRUCTION'].includes(demand.metadata?.source)) {
-        if (state.domains.buildings.get(job.targetId)?.identity?.definitionId !== demand.metadata.source.replace('_CONSTRUCTION', '') ||
+      const constructionDefinition = constructionDefinitionFor(demand.metadata?.source);
+      if (constructionDefinition) {
+        if (state.domains.buildings.get(job.targetId)?.identity?.definitionId !== constructionDefinition ||
             state.domains.buildings.get(reservation.sourceBuildingId)?.identity?.definitionId !== 'HQ') {
-          throw new Error('construction delivery requires HQ source and woodcutter site');
+          throw new Error('construction delivery requires HQ source and matching construction site');
         }
       } else if (demand.metadata?.source === 'IM-23_PRODUCTION_INPUT') {
         if (demand.metadata.buildingId!==job.targetId || demand.metadata.resourceTypeId!==job.definitionId) throw new Error('production input demand mismatch');
