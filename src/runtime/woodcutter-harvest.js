@@ -4,6 +4,7 @@ import { advanceFishStocks, initializeFishStocks } from './fish-stocks.js';
 import { isAdjacentPond, takeFish } from '../domain/fish-stock.js';
 import { advanceWildlife } from './wildlife.js';
 import { WORKPLACES } from '../domain/construction-sites.js';
+import { isProductionPaused } from '../domain/production-control.js';
 import { BuildingWorkAreaAuthority } from '../domain/building-work-area-authority.js';
 import { ConstructionCompletionIntegration } from '../domain/construction-completion-integration.js';
 import { OperationalBuildingAdmissionContract } from '../domain/operational-building-admission-contract.js';
@@ -102,12 +103,21 @@ function writeActivity(site, owners, worker, activity, position = worker.positio
 
 function chooseTarget(owners, hut, worker, area, blocked, site) {
   if (!area.valid) return null;
-  const claimed = new Set(Object.values(owners.domains.units.snapshot().items).map(unit => unit[site.activity]?.[site.target]).filter(Boolean));
+  // A paused miner who just deposited a stone keeps first use of that rock.
+  const claimed = new Set();
+  for (const other of Object.values(owners.domains.units.snapshot().items)) {
+    if (other.id === worker.id) continue;
+    const work = other[site.activity];
+    const id = work?.[site.target] ?? (site === QUARRY && work?.lastOutcropId);
+    if (id) claimed.add(id);
+  }
   const sources = Object.values(owners.world.snapshot().entities).filter(entity => entity.kind === site.sourceKind
     && entity.state === site.available && !claimed.has(entity.id)
     && (site !== QUARRY || stoneStockOf(entity) > 0)
     && (site.building === 'FISHER' || distance(entity.position, { x: area.cx, y: area.cy }) <= area.radius));
-  sources.sort((a, b) => distance(a.position, hut.position) - distance(b.position, hut.position) || a.id.localeCompare(b.id));
+  const previous = site === QUARRY && worker.quarrying?.lastOutcropId;
+  sources.sort((a, b) => Number(b.id === previous) - Number(a.id === previous)
+    || distance(a.position, hut.position) - distance(b.position, hut.position) || a.id.localeCompare(b.id));
   for (const source of sources) {
     // The fisher casts from the bank at the hut, facing the adjacent pond.
     const fishing = site.building === 'FISHER';
@@ -129,11 +139,15 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
   const area = workArea(owners, hut);
   const work = worker[site.activity];
   const fishing = site.building === 'FISHER';
-  if (fishing && hut.fishingPaused && work?.phase !== 'RETURNING') {
-    if (work?.phase !== 'IDLE') writeActivity(site, owners, worker, idle(hut.id, site));
-    return owners;
-  }
   if (!work || work.phase === 'IDLE') {
+    if (isProductionPaused(hut)) {
+      // A deliberately moved work area releases the retained rock.
+      const rock = work?.lastOutcropId && owners.world.get(work.lastOutcropId);
+      if (rock && (!area.valid || distance(rock.position, { x: area.cx, y: area.cy }) > area.radius)) {
+        writeActivity(site, owners, worker, idle(hut.id, site));
+      }
+      return owners;
+    }
     const target = chooseTarget(owners, hut, worker, area, blocked, site);
     if (target || !work || work.lastOutcropId) writeActivity(site, owners, worker, target ?? idle(hut.id, site));
     return owners;
@@ -147,6 +161,8 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
     writeActivity(site, owners, worker, idle(hut.id, site));
     return owners;
   }
+  // Preserve the route and elapsed work. Only a load already won may move.
+  if (!returning && isProductionPaused(hut)) return owners;
   if (work.phase === site.extracting) {
     const elapsedMs = work.elapsedMs + dtMs;
     if (elapsedMs < site.workMs) {
@@ -187,7 +203,7 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
       delete draft.sourceBuildingId;
     });
     const settled = idle(hut.id, site);
-    // Keep the display stable for the one tick before retargeting, without reserving the rock.
+    // Keep the rock visible between trips, also across a local pause and Continue.
     if (site === QUARRY) settled.lastOutcropId = source.id;
     writeActivity(site, next, worker, settled, step.position);
     return next;
@@ -210,7 +226,7 @@ export function advanceWoodcutters(composition, dtMs) {
     const progress = owners.constructionProgress.find(row => row.buildingId === hut.id);
     if (progress?.state !== 'COMPLETED') continue;
     if (site === FORESTER) growTrees(owners, hut, dtMs);
-    if (!owners.workforceBindings.some(row => row.buildingId === hut.id)) owners = bindWorker(owners, hut, progress, site);
+    if (!isProductionPaused(hut) && !owners.workforceBindings.some(row => row.buildingId === hut.id)) owners = bindWorker(owners, hut, progress, site);
     const binding = owners.workforceBindings.find(row => row.buildingId === hut.id);
     if (!binding) continue;
     const workerState = owners.workforceAssignments.find(row => row.assignmentId === binding.assignmentId && row.availability === 'ASSIGNED');

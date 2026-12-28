@@ -176,12 +176,22 @@ export function buildWorldRenderCommands(projection, {
     });
   }
 
+  const pauseMarks = [];
   for (const building of sortById(projection.buildings)) {
     const buildingPoint = point(building.position, scale, originOffset);
     const hut = woodcutting?.huts.get(building.id);
     const house = woodcutting?.houses?.get(building.id);
     const sprite = woodcutting && (building.definitionId === 'HQ' ? 'hq' : house?.ready ? house.sprite : hut?.ready ? (hut.forester ? 'foresterhut' : hut.hunting ? 'hunterhut' : hut.fishery ? 'fishhut' : hut.quarry ? 'quarry' : 'hut') : null);
     const size = woodcutting ? scale * 0.92 : bSize;
+    if (hut?.production?.paused) {
+      const x = buildingPoint.x - size * 0.28, y = buildingPoint.y + size * 0.27;
+      pauseMarks.push({ type: 'fillCircle', role: 'production-paused', sourceId: building.id,
+        x, y, radius: scale * 0.19, fillStyle: '#ffdc93' });
+      for (const dx of [-0.08, 0.02]) {
+        pauseMarks.push({ type: 'fillRect', role: 'pause-bar', x: x + scale * dx, y: y - 0.09 * scale,
+          width: scale * 0.06, height: scale * 0.18, fillStyle: '#362d1b' });
+      }
+    }
     commands.push({
       type: 'fillRect',
       role: 'building',
@@ -224,12 +234,10 @@ export function buildWorldRenderCommands(projection, {
     const actor = woodcutting?.persons.get(person.id);
     // Leave the hut center tappable when workers share a tile after construction.
     const role = actor?.role;
-    if (['BUILDER', 'FORESTER', 'HUNTER', 'FISHER', 'CARRIER', 'QUARRY_WORKER'].includes(role) && projection.buildings.some(building => {
+    if (actor && projection.buildings.some(building => {
       if (building.position.x !== person.position.x || building.position.y !== person.position.y) return false;
       const hut = woodcutting.huts.get(building.id);
-      if (hut?.quarry) return ['BUILDER', 'CARRIER', 'QUARRY_WORKER'].includes(role);
-      if (role === 'QUARRY_WORKER') return false;
-      return hut?.hunting || hut?.fishery || (role !== 'CARRIER' && (woodcutting.houses.get(building.id)?.ready || hut?.forester));
+      return hut || (['BUILDER', 'FORESTER', 'HUNTER', 'FISHER'].includes(role) && woodcutting.houses.get(building.id)?.ready);
     })) {
       personPoint.x += (role === 'BUILDER' ? -0.34 : 0.34) * scale;
       personPoint.y += (role === 'CARRIER' ? -0.30 : 0.30) * scale;
@@ -244,7 +252,8 @@ export function buildWorldRenderCommands(projection, {
       role: 'person',
       sourceId: person.id,
       visibleState: person.visibleState ?? null,
-      ...(actor ? { sprite: actor.phase === 'FELLING' ? 'felling' : ROLE_SPRITES[actor.role] ?? 'settler', carrying: actor.carrying } : {}),
+      ...(actor ? { sprite: actor.phase === 'FELLING' && !woodcutting.huts.get(actor.workplaceId)?.production?.paused
+        ? 'felling' : ROLE_SPRITES[actor.role] ?? 'settler', carrying: actor.carrying } : {}),
       ...(actor?.carryingPelt ? { carryingPelt: true } : {}),
       fillStyle: colors.person,
       x: personPoint.x,
@@ -253,6 +262,7 @@ export function buildWorldRenderCommands(projection, {
     });
   }
 
+  commands.push(...pauseMarks);
   return deepFreeze(commands.map(command => deepFreeze(command)));
 }
 

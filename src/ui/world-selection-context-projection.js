@@ -40,6 +40,10 @@ export function hitTestWorldCommands(commands, point) {
   if (!Array.isArray(commands)) throw new TypeError('render commands array required');
   const p = finitePoint(point);
 
+  // The badge is drawn over any occupants. Tapping it opens its own workplace.
+  const badge = commands.find(command => command?.role === 'production-paused' && command.sourceId && pointInCircle(p, command));
+  if (badge) return deepFreeze({ kind: 'building', id: String(badge.sourceId) });
+
   const matches = commands.filter(command => {
     if (!command?.sourceId) return false;
     if (command.role === 'person' && command.type === 'fillCircle') return pointInCircle(p, command);

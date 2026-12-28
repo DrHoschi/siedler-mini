@@ -1,6 +1,7 @@
 import { FISH_STOCK, fishTime } from '../domain/fish-stock.js';
 import { deerStage, wildlifeTime } from '../domain/wildlife.js';
 import { FORESTER, treeStage } from '../domain/forester.js';
+import { productionPauseKey } from '../domain/production-control.js';
 import { STONES_PER_OUTCROP, stoneStockOf, stoneReceiptId } from '../domain/stone-deposit.js';
 import { FORESTRY, QUARRY, FISHERY, HUNTING, extractionState } from '../domain/extraction-sites.js';
 import { ProductionCycleTimeContract as Time } from '../domain/production-cycle-time-contract.js';
@@ -585,6 +586,20 @@ function validOutcrop(rock, units, fences) {
   return true;
 }
 
+function validateProductionControls(snapshot, collector) {
+  const progress = snapshot.authoritative?.constructionProgress;
+  for (const hut of Object.values(snapshot.domains?.buildings?.state?.items ?? {})) {
+    for (const key of ['productionPaused', 'fishingPaused']) {
+      if (hut?.[key] === undefined) continue;
+      if (typeof hut[key] !== 'boolean' || productionPauseKey(hut) !== key || hut.lifecycle?.state !== 'EXISTS'
+        || !Array.isArray(progress) || !progress.some(p => p?.buildingId === hut.id && p.state === 'COMPLETED')) {
+        collector.add(key === 'fishingPaused' ? 'INVALID_FISHING_PAUSE' : 'INVALID_PRODUCTION_PAUSE',
+          'domains.buildings.state.items.' + hut.id + '.' + key);
+      }
+    }
+  }
+}
+
 function validateExtraction(snapshot, collector, site) {
   const entities = snapshot.world?.state?.entities ?? {};
   const units = snapshot.domains?.units?.state?.items ?? {};
@@ -602,11 +617,6 @@ function validateExtraction(snapshot, collector, site) {
   if (site === FISHERY) {
     if (!Number.isFinite(pondTime) || pondTime < 0) {
       collector.add('INVALID_FISH_TIME', 'world.state.entities.' + snapshot.map?.mapId + '.metadata.fishTimeMs');
-    }
-    for (const hut of Object.values(buildings)) {
-      if (hut?.identity?.definitionId === site.building && hut.fishingPaused !== undefined && typeof hut.fishingPaused !== 'boolean') {
-        collector.add('INVALID_FISHING_PAUSE', 'domains.buildings.state.items.' + hut.id + '.fishingPaused');
-      }
     }
   }
 
@@ -688,6 +698,10 @@ function validateExtraction(snapshot, collector, site) {
     const tree = entities[work[site.target]];
     if (work.phase === 'IDLE') {
       if (work[site.target] !== null) collector.add('INVALID_WOODCUTTER_TARGET', path);
+      if (site === QUARRY && work.lastOutcropId !== undefined
+        && (typeof work.lastOutcropId !== 'string' || entities[work.lastOutcropId]?.kind !== site.sourceKind)) {
+        collector.add('INVALID_OUTCROP', path + '.lastOutcropId');
+      }
     } else if (work.phase === 'RETURNING') {
       if (tree?.kind !== site.sourceKind || tree.state !== extractionState(site, tree) || tree[site.harvestedBy] !== unit.id || tree.sourceBuildingId !== work.buildingId) {
         collector.add('INVALID_HARVESTED_TREE', path);
@@ -853,6 +867,7 @@ export class PostIM13SaveGameValidationContract {
         }
       );
       validateRebindingContinuity(snapshot, workforceAssignments, refs, collector);
+      validateProductionControls(snapshot, collector);
       validateExtraction(snapshot, collector, FORESTRY);
       validateExtraction(snapshot, collector, QUARRY);
       validateExtraction(snapshot, collector, FISHERY);

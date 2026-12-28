@@ -5,6 +5,7 @@ import { projectHuntingGround } from './wildlife-view.js';
 import { isLivingDeer } from '../domain/wildlife.js';
 import { RESIDENTIAL_SITES } from '../domain/residential-sites.js';
 import { WORKPLACES } from '../domain/construction-sites.js';
+import { isProductionPaused } from '../domain/production-control.js';
 
 const WORKER_ACTIONS = Object.freeze({
   TO_TREE: 'Holzfäller geht zum Baum',
@@ -98,12 +99,13 @@ export function projectWoodcuttingView(owners) {
   const persons = new Map(units.map(unit => {
     const role = owners.workforceProfiles.find(profile => profile.personId === unit.id)?.specialization;
     const site = Object.values(WORKPLACES).find(site => site.worker === role);
-    const phase = site && unit[site.activity]?.phase;
+    const work = site && unit[site.activity];
+    const phase = work?.phase;
     const carrying = phase === 'RETURNING' ? site.resource : transport.cargo.get(unit.id);
     const delivery = role === 'CARRIER' && (carrying === 'meat' || carrying === 'pelt');
     const action = delivery ? `Träger bringt ${carrying === 'meat' ? 'Fleisch' : 'Fell'} zum Rathaus`
       : site && SITE_LABELS[site.building][2][phase];
-    return [unit.id, { role, phase, action, carrying, carryingPelt: role === 'HUNTER' && phase === 'RETURNING' }];
+    return [unit.id, { role, phase, action, workplaceId: work?.buildingId, carrying, carryingPelt: role === 'HUNTER' && phase === 'RETURNING' }];
   }));
   const types = Object.values(owners.resourceState.definitionSnapshot().items);
   const houses = new Map();
@@ -173,11 +175,16 @@ export function projectWoodcuttingView(owners) {
       action = 'Steinbruch wartet auf ein neues Vorkommen';
     }
     const fishingGround = ready && site.building === 'FISHER' ? projectFishingGround(owners, building, work, entities, units) : null;
-    if (fishingGround?.status) {
+    const production = ready ? { buildingId: id, paused: isProductionPaused(building) } : null;
+    if (production?.paused) {
+      if (carrying || collecting || work?.phase === 'RETURNING') production.delivery = action;
+      action = 'Produktion pausiert';
+      if (specialist) persons.get(specialist.id).action = action;
+    } else if (fishingGround?.status) {
       action = fishingGround.status;
       if (specialist) persons.get(specialist.id).action = action;
     }
-    huts.set(id, { id, ready, forester, growth, wildlife, fishingGround, stoneDeposit, quarry: site.building === 'QUARRY', fishery: site.building === 'FISHER', hunting,
+    huts.set(id, { id, ready, production, forester, growth, wildlife, fishingGround, stoneDeposit, quarry: site.building === 'QUARRY', fishery: site.building === 'FISHER', hunting,
       name, goods, worker, staffed: Boolean(work), action, stored, delivered, huntingGoods, peltStored: pelt?.stored ?? 0 });
   }
   const lodges = [...huts.values()].filter(hut => hut.hunting);

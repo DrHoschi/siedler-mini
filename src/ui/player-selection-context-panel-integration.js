@@ -151,6 +151,7 @@ function buildingProjection(selected, authoritative) {
     definitionId: selected.definitionId ?? null,
     primaryStatus,
     canInviteResident: invitation,
+    production: hut?.production,
     stoneDeposit: hut?.stoneDeposit,
     fishingGround: hut?.fishingGround,
     huntingGoods: hut?.huntingGoods,
@@ -178,7 +179,7 @@ function personProjection(selected, authoritative) {
   const scene = projectWoodcuttingView(authoritative);
   const actor = scene?.persons.get(selected.id);
   const profession = professionView(authoritative, selected.id);
-  const lodge = actor?.role === 'HUNTER' ? scene.huts.get(authoritative.domains.units.get(selected.id)?.hunting?.buildingId) : null;
+  const hut = scene?.huts.get(actor?.workplaceId);
   const home = findHomeAssignment(authoritative, selected.id);
   const workforce = findWorkforceForPerson(authoritative, selected.id);
   const carrier = findCarrier(authoritative, selected.id);
@@ -198,10 +199,11 @@ function personProjection(selected, authoritative) {
     kind: 'person',
     id: selected.id,
     profession,
-    stoneDeposit: actor?.role === 'QUARRY_WORKER' ? scene.huts.get(authoritative.domains.units.get(selected.id)?.quarrying?.buildingId)?.stoneDeposit : null,
-    fishingGround: actor?.role === 'FISHER' ? scene.huts.get(authoritative.domains.units.get(selected.id)?.fishing?.buildingId)?.fishingGround : null,
-    huntingGoods: lodge?.huntingGoods,
-    wildlife: lodge?.wildlife,
+    production: hut?.production,
+    stoneDeposit: hut?.stoneDeposit,
+    fishingGround: hut?.fishingGround,
+    huntingGoods: hut?.huntingGoods,
+    wildlife: hut?.wildlife,
     title: profession?.label ?? SPECIALIST_NAMES[actor?.role] ?? 'Bewohner',
     definitionId: null,
     primaryStatus,
@@ -281,6 +283,14 @@ function renderPanel(projection, panel) {
   const technical = panel.querySelector('[data-context-technical]');
   const inviteButton = panel.querySelector('[data-context-action="INVITE_RESIDENT"]');
   if (inviteButton) inviteButton.hidden = !selected.canInviteResident;
+  const control = panel.querySelector('[data-context-action="TOGGLE_PRODUCTION"]');
+  if (control) {
+    control.hidden = !selected.production;
+    if (selected.production && control.dataset.paused !== String(selected.production.paused)) {
+      control.dataset.paused = String(selected.production.paused);
+      control.textContent = selected.production.paused ? 'Produktion fortsetzen' : 'Produktion pausieren';
+    }
+  }
   renderStoneDeposit(panel, selected.stoneDeposit);
   renderFishingGround(panel, selected.fishingGround);
   const huntingGoods = panel.querySelector('[data-hunting-goods]');
@@ -315,8 +325,8 @@ function renderPanel(projection, panel) {
   if (subtitle) subtitle.textContent = selected.profession ? '' : selected.kind === 'building' ? (selected.definitionId ?? '') : 'Bewohner';
   if (status) status.textContent = selected.primaryStatusLabel;
   if (metric) {
-    metric.textContent = selected.metric ?? '';
-    metric.hidden = !selected.metric;
+    metric.textContent = selected.production?.delivery ?? selected.metric ?? '';
+    metric.hidden = !metric.textContent;
   }
   if (block) {
     block.textContent = selected.blockingReason ?? '';
@@ -396,9 +406,9 @@ export function createPlayerSelectionContextPanelIntegration({
       : null;
     if (!action) return;
     event.stopPropagation();
-    if (action === 'TOGGLE_FISHING' && projection.selected?.fishingGround) {
-      const { buildingId, paused } = projection.selected.fishingGround;
-      runtime.setFishingPaused(buildingId, !paused);
+    if (action === 'TOGGLE_PRODUCTION' && projection.selected?.production) {
+      const { buildingId, paused } = projection.selected.production;
+      runtime.setProductionPaused(buildingId, !paused);
       refresh();
       return;
     }

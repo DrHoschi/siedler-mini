@@ -30,11 +30,3 @@ export function advanceFishStocks({ world, map }, dtMs) {
     });
   }
 }
-
-export function changeFishingPause(owners, buildingId, paused) {
-  if (typeof paused !== 'boolean' || !owners.constructionProgress.some(p => p.buildingId === buildingId && p.state === 'COMPLETED')) return false;
-  const hut = owners.domains.buildings.get(buildingId);
-  if (hut?.identity?.definitionId !== 'FISHER' || hut.lifecycle?.state !== 'EXISTS') return false;
-  owners.domains.buildings.update(buildingId, draft => { draft.fishingPaused = paused; });
-  return true;
-}

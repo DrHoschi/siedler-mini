@@ -1,4 +1,5 @@
 import { WORKPLACES } from '../domain/construction-sites.js';
+import { isProductionPaused } from '../domain/production-control.js';
 import { PersonWorkforceProfileContract as Profile } from '../domain/person-workforce-profile-contract.js';
 import { WorkforceAssignmentStateContract as Workforce } from '../domain/workforce-assignment-state-contract.js';
 import { CarrierContract } from '../transport/carrier-contract.js';
@@ -34,11 +35,12 @@ function request(composition, personId, role, retry) {
   const site = sites.find(entry => entry.worker === profile.specialization);
   const activity = site && unit[site.activity];
   const binding = state.assignmentId && owners.workforceBindings.find(row => row.assignmentId === state.assignmentId);
-  // A hut retains its assigned worker between cycles. Release that exact binding only
-  // after its current output has been deposited. Transport and construction release themselves.
-  const idleHut = binding && activity?.buildingId === binding.buildingId && activity.phase === 'IDLE';
+  // An explicit change can cancel suspended work, never a return carrying goods.
+  const releasable = activity && (activity.phase === 'IDLE' ||
+    (activity.phase !== 'RETURNING' && isProductionPaused(owners.domains.buildings.get(activity.buildingId))));
+  const idleHut = binding && releasable && activity.buildingId === binding.buildingId;
   const busy = (state.availability !== 'FREE' && !idleHut)
-    || (activity && activity.phase !== 'IDLE')
+    || (activity && !releasable)
     || (unit.carrier && unit.carrier.state !== 'AVAILABLE')
     || owners.carrierBindings.some(row => row.unitId === personId)
     || owners.transportExecutions.some(row => row.unitId === personId);

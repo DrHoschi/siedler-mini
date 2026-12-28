@@ -1,4 +1,5 @@
 import { FORESTER, treeStage } from '../domain/forester.js';
+import { isProductionPaused } from '../domain/production-control.js';
 import { findWorkerRoute, walkWorker } from './worker-route.js';
 
 const cell = p => Math.floor(p.x) + ',' + Math.floor(p.y);
@@ -60,6 +61,8 @@ function chooseSite(owners, worker, hut, area, blocked, ground) {
 
 export function advanceForester(owners, hut, worker, area, buildings, dtMs) {
   const work = worker.planting;
+  const paused = isProductionPaused(hut);
+  if (paused && (!work || work.phase === 'IDLE')) return;
   const write = (activity, position = worker.position) => {
     owners.domains.units.update(worker.id, draft => {
       draft.position = position;
@@ -93,6 +96,7 @@ export function advanceForester(owners, hut, worker, area, buildings, dtMs) {
     write(idle);
     return;
   }
+  if (paused) return;
   if (work.phase === 'TO_SITE') {
     const step = walkWorker(owners, worker, work, work.target, blocked, dtMs);
     if (!step.path) write(idle);
