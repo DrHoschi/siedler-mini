@@ -232,12 +232,11 @@ export function buildWorldRenderCommands(projection, {
   for (const person of sortById(projection.persons)) {
     const personPoint = point(person.position, scale, originOffset);
     const actor = woodcutting?.persons.get(person.id);
-    // Leave the hut center tappable when workers share a tile after construction.
+    // Keep the center of construction sites and finished buildings tappable during deliveries.
     const role = actor?.role;
     if (actor && projection.buildings.some(building => {
       if (building.position.x !== person.position.x || building.position.y !== person.position.y) return false;
-      const hut = woodcutting.huts.get(building.id);
-      return hut || (['BUILDER', 'FORESTER', 'HUNTER', 'FISHER'].includes(role) && woodcutting.houses.get(building.id)?.ready);
+      return woodcutting.huts.has(building.id) || woodcutting.houses.has(building.id);
     })) {
       personPoint.x += (role === 'BUILDER' ? -0.34 : 0.34) * scale;
       personPoint.y += (role === 'CARRIER' ? -0.30 : 0.30) * scale;

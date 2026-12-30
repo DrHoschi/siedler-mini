@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#171b20">
   <meta name="robots" content="noindex,nofollow">
-  <title>Neue Siedler – Produktionssteuerung</title>
+  <title>Neue Siedler – Transportprioritäten</title>
   <link rel="stylesheet" href="src/ui/app.css?v=jagd-1">
 </head>
 <body>
@@ -38,7 +38,7 @@
       <div class="player-system-card">
         <span class="player-system-kicker">Neue Siedler</span>
         <h1>Siedlung beginnen</h1>
-        <p>Tippe auf einen fertigen Betrieb und wähle „Produktion pausieren“. Am Steinbruch kannst du bei 3 von 5 Steinen stoppen und später am selben Felsen weiterarbeiten.</p>
+        <p>Tippe auf eine Baustelle oder einen Betrieb und lege die Transportpriorität fest. Unter „Siedlung“ siehst du die laufenden und offenen Aufträge.</p>
         <div class="player-system-actions">
           <button type="button" data-system-action="NEW_GAME">Neues Spiel</button>
           <button type="button" data-system-action="CONTINUE">Weiterspielen</button>
@@ -71,6 +71,7 @@
         <p>Unter „Siedlung“ kannst du Zugezogenen einen Beruf geben. Bei einem Wechsel beendet der Siedler zuerst seinen Auftrag. Pausierte Arbeit kann er sofort abgeben, sobald er seine Waren abgeliefert hat.</p>
         <p>Der Steinbruch kostet 1 Holz und 1 Stein. Wähle mit ◎ einen Arbeitsbereich mit mehreren Felsen. Jeder Abbau bringt 1 Stein. Der Arbeiter bringt ihn zum Steinbruch, der Träger ins Rathaus. Erschöpfte Felsen bleiben leer.</p>
         <p>Die Fischerhütte kostet 2 Holz und braucht ein direkt benachbartes Wasserfeld. Jedes Feld fasst 4 Fische. Alle 12 Spielsekunden wächst ein Fisch nach, bis das Feld voll ist. Bei leerem Bestand wartet der Fischer und angelt von selbst weiter.</p>
+        <p>Baumaterial startet mit „Hoch“, Abholungen mit „Normal“. Änderungen gelten für offene und künftige Aufträge. Träger beenden ihre laufende Lieferung. Bei gleicher Priorität zählt der älteste Auftrag. Wurde er dreimal überholt, bekommt er Vorrang. Die Priorität wird mitgespeichert.</p>
         <p>Tippe auf einen fertigen Betrieb oder seine Arbeitskraft und wähle „Produktion pausieren“. Bereits gewonnene Waren gelangen weiterhin ins Rathaus. Bäume, Wild und Fische wachsen weiter. Die Pause bleibt beim Speichern erhalten. Mit „Produktion fortsetzen“ geht die Arbeit weiter.</p>
         <p>Die Jägerhütte kostet 3 Holz und 1 Stein. Über ◎ stellst du den Arbeitsbereich ein. Der Jäger bringt pro ausgewachsenem Reh 1 Fleisch und 1 Fell zur Hütte. Der Rathausbestand steigt für jede Ware erst, wenn der Träger sie dort abliefert.</p>
         <p>Hat der Jäger die Beute zur Hütte gebracht, erscheint nach 12 Spielsekunden ein Kitz auf einer freien Lichtung. Nach 10 Sekunden wird es zum Jungtier, nach weiteren 10 ist es ausgewachsen.</p>
@@ -151,6 +152,14 @@
           <span data-deer="label"></span>
           <progress aria-label="Nächste Entwicklung im Jagdgebiet" max="1" hidden></progress>
         </div>
+        <div class="transport-priority" data-context-transport hidden>
+          <div class="transport-heading"><strong></strong><span></span></div>
+          <div class="transport-options" role="group" aria-label="Transportpriorität">
+            <button type="button" data-context-action="SET_TRANSPORT_PRIORITY" data-transport-priority="LOW">Niedrig</button>
+            <button type="button" data-context-action="SET_TRANSPORT_PRIORITY" data-transport-priority="NORMAL">Normal</button>
+            <button type="button" data-context-action="SET_TRANSPORT_PRIORITY" data-transport-priority="HIGH">Hoch</button>
+          </div>
+        </div>
         <button type="button" class="production-control" data-context-action="TOGGLE_PRODUCTION" hidden>Produktion pausieren</button>
         <div class="context-panel-details" data-context-details></div>
         <div class="context-panel-block" data-context-block hidden></div>
@@ -173,6 +182,11 @@
         <div class="newcomers" data-newcomers hidden>
           <strong>Zugezogene · Beruf wählen</strong>
           <div data-newcomer-list></div>
+        </div>
+        <div class="transport-overview" data-transport-overview>
+          <div class="transport-heading"><strong>Transporte</strong><span data-transport-count></span></div>
+          <div data-transport-list></div>
+          <small data-transport-note></small>
         </div>
       </section>
       <section class="workarea-workspace" data-player-workarea-controls data-ui-region="workarea-controls" hidden aria-hidden="true" aria-label="Arbeitsbereich bearbeiten">

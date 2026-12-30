@@ -1,3 +1,4 @@
+import { TRANSPORT_PRIORITIES, transportControl } from '../domain/transport-priority.js';
 import { FISH_STOCK, fishTime } from '../domain/fish-stock.js';
 import { deerStage, wildlifeTime } from '../domain/wildlife.js';
 import { FORESTER, treeStage } from '../domain/forester.js';
@@ -589,6 +590,10 @@ function validOutcrop(rock, units, fences) {
 function validateProductionControls(snapshot, collector) {
   const progress = snapshot.authoritative?.constructionProgress;
   for (const hut of Object.values(snapshot.domains?.buildings?.state?.items ?? {})) {
+    if (hut?.transportPriority !== undefined && (!TRANSPORT_PRIORITIES.includes(hut.transportPriority)
+      || !Array.isArray(progress) || !transportControl(hut, progress.find(p => p?.buildingId === hut.id)))) {
+      collector.add('INVALID_TRANSPORT_PRIORITY', 'domains.buildings.state.items.' + hut.id + '.transportPriority');
+    }
     for (const key of ['productionPaused', 'fishingPaused']) {
       if (hut?.[key] === undefined) continue;
       if (typeof hut[key] !== 'boolean' || productionPauseKey(hut) !== key || hut.lifecycle?.state !== 'EXISTS'

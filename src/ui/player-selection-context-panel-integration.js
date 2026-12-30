@@ -1,3 +1,4 @@
+import { projectTransportControl, renderTransportControl } from './transport-priority-view.js';
 import { renderStoneDeposit } from './stone-deposit-view.js';
 import { renderFishingGround } from './fish-stock-view.js';
 import { canInviteResident } from '../runtime/first-resident-arrival.js';
@@ -82,12 +83,8 @@ function findWorkforceForBuilding(authoritative, buildingId) {
 }
 
 function findTransportForBuilding(authoritative, buildingId) {
-  const jobs = authoritative?.domains?.jobs;
-  if (!jobs || typeof jobs.ids !== 'function' || typeof jobs.get !== 'function') return Object.freeze([]);
-  return Object.freeze(jobs.ids()
-    .map(id => jobs.get(id))
-    .filter(job => job?.targetId === buildingId)
-    .map(job => Object.freeze({ id: job.id, status: job.status ?? null })));
+  return array(authoritative?.buildingStockTransportReservations).filter(row =>
+    row.state === 'ACTIVE' && row.jobId && (row.sourceBuildingId === buildingId || row.targetBuildingId === buildingId));
 }
 
 function findHomeAssignment(authoritative, personId) {
@@ -151,6 +148,7 @@ function buildingProjection(selected, authoritative) {
     definitionId: selected.definitionId ?? null,
     primaryStatus,
     canInviteResident: invitation,
+    transportControl: scene ? projectTransportControl(authoritative, selected.id) : null,
     production: hut?.production,
     stoneDeposit: hut?.stoneDeposit,
     fishingGround: hut?.fishingGround,
@@ -199,6 +197,7 @@ function personProjection(selected, authoritative) {
     kind: 'person',
     id: selected.id,
     profession,
+    transportControl: hut ? projectTransportControl(authoritative, actor.workplaceId) : null,
     production: hut?.production,
     stoneDeposit: hut?.stoneDeposit,
     fishingGround: hut?.fishingGround,
@@ -291,6 +290,7 @@ function renderPanel(projection, panel) {
       control.textContent = selected.production.paused ? 'Produktion fortsetzen' : 'Produktion pausieren';
     }
   }
+  renderTransportControl(panel, selected.transportControl);
   renderStoneDeposit(panel, selected.stoneDeposit);
   renderFishingGround(panel, selected.fishingGround);
   const huntingGoods = panel.querySelector('[data-hunting-goods]');
@@ -406,6 +406,12 @@ export function createPlayerSelectionContextPanelIntegration({
       : null;
     if (!action) return;
     event.stopPropagation();
+    if (action === 'SET_TRANSPORT_PRIORITY' && projection.selected?.transportControl) {
+      const priority = event.target.closest('[data-transport-priority]').dataset.transportPriority;
+      runtime.setTransportPriority(projection.selected.transportControl.buildingId, priority);
+      refresh();
+      return;
+    }
     if (action === 'TOGGLE_PRODUCTION' && projection.selected?.production) {
       const { buildingId, paused } = projection.selected.production;
       runtime.setProductionPaused(buildingId, !paused);

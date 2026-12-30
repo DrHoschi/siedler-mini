@@ -180,6 +180,10 @@ function advanceSite(owners, building, builders, dtMs) {
     if (site.capacity) Object.assign(changes, openHouse(owners, building, completion, site.capacity));
     changes.buildingStocks = Object.freeze(owners.buildingStocks.map(stock =>
       materials.has(stock) ? BuildingStockMutationContract.remove(stock, materials.get(stock)) : stock));
+    // Material delivery and the later pickup service are distinct choices.
+    if (building.transportPriority !== undefined) {
+      owners.domains.buildings.update(building.id, draft => { delete draft.transportPriority; });
+    }
     Object.assign(changes, releaseBuilder(owners, worker));
   }
   return withUpdatedOwners(owners, changes);

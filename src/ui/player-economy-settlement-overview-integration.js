@@ -1,3 +1,4 @@
+import { renderTransportOverview } from './transport-priority-view.js';
 import { professionView, renderNewcomers } from './resident-profession-view.js';
 
 function setHidden(element, hidden) {
@@ -39,7 +40,9 @@ export function createPlayerEconomySettlementOverviewIntegration({
 
   function render() {
     const value = projection();
-    renderNewcomers(surface.querySelector('[data-newcomers]'), runtime.getActiveRuntimeComposition?.().authoritative);
+    const owners = runtime.getActiveRuntimeComposition?.().authoritative;
+    renderNewcomers(surface.querySelector('[data-newcomers]'), owners);
+    renderTransportOverview(surface.querySelector('[data-transport-overview]'), owners);
     const fields = {
       '[data-settlement-population]': value.population.count,
       '[data-settlement-housing]': `${value.housing.occupancy}/${value.housing.capacity}`,
@@ -93,6 +96,14 @@ export function createPlayerEconomySettlementOverviewIntegration({
   };
   const onSurface = event => {
     const action = event.target instanceof Element ? event.target.closest('[data-settlement-action]')?.dataset?.settlementAction : null;
+    if (action === 'SELECT_TRANSPORT') {
+      event.stopPropagation();
+      const id = event.target.closest('[data-building]').dataset.building;
+      if (!id) return;
+      hide();
+      selectionController.restore({ kind: 'building', id });
+      return;
+    }
     if (action === 'SELECT_RESIDENT') {
       event.stopPropagation();
       const id = event.target.closest('[data-person]').dataset.person;

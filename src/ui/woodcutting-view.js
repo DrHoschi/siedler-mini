@@ -42,6 +42,10 @@ const SITE_LABELS = {
   HUNTER: ['Jägerhütte', 'Fleisch', HUNTER_ACTIONS],
 };
 
+export function transportBuildingName(type) {
+  return type === 'HQ' ? 'Rathaus' : RESIDENTIAL_SITES[type]?.name ?? SITE_LABELS[type]?.[0] ?? 'Gebäude';
+}
+
 export const SPECIALIST_NAMES = Object.freeze({
   CARRIER: 'Träger', BUILDER: 'Bauarbeiter', LUMBERJACK: 'Holzfäller',
   QUARRY_WORKER: 'Steinbrucharbeiter', FISHER: 'Fischer', HUNTER: 'Jäger', FORESTER: 'Förster',

@@ -1,3 +1,4 @@
+import { transportQueue, recordTransportDispatch } from '../domain/transport-priority.js';
 import { constructionDefinitionFor } from '../domain/construction-sites.js';
 import { parseStableId, StableIdAllocator } from '../world/stable-id.js';
 import { BuildingStockContract } from '../domain/building-stock-contract.js';
@@ -149,10 +150,12 @@ export class ActiveRuntimeProductionLogisticsLoopOrchestration {
       }
       const adapter=this.#transport();
       a=this.#get().authoritative;
-      for (const job of a.domains.jobs.ids().slice().sort().map(id=>a.domains.jobs.get(id))) {
-        if (job.status!=='PENDING'||adapter.hasActiveResourceTransport(job.resourceId)) continue;
-        const reservations=a.buildingStockTransportReservations.filter(r=>r.jobId===job.id&&r.state==='ACTIVE');
-        if (reservations.length!==1) continue;
+      const { waiting } = transportQueue(a);
+      while (waiting.length) {
+        const entry = waiting.shift();
+        const { job, reservation } = entry;
+        // A preceding decision in this same step may have reserved this load.
+        if (adapter.hasActiveResourceTransport(job.resourceId)) continue;
         const workers = this.#get().authoritative.workforceAssignments;
         const candidates = a.workforceProfiles
           .filter(profile => profile.capabilities.includes(Dispatch.requiredCapability))
@@ -164,14 +167,17 @@ export class ActiveRuntimeProductionLogisticsLoopOrchestration {
           });
         if (!candidates.length) {results.push({status:'WAITING_FOR_CARRIER',jobId:job.id});continue;}
         // The persisted job sequence rotates fish pickups without a separate save counter.
-        const fishPickup = a.domains.buildings.get(reservations[0].sourceBuildingId)?.identity?.definitionId === 'FISHER'
+        const fishPickup = a.domains.buildings.get(reservation.sourceBuildingId)?.identity?.definitionId === 'FISHER'
           && a.resourceState.getDefinition(job.definitionId)?.technicalName === 'fish';
         const arrivals = fishPickup ? candidates.filter(({profile}) =>
           ['FIRST_ARRIVAL', 'SECOND_ARRIVAL'].includes(a.domains.units.get(profile.personId).residentOrigin)
         ).sort((x, y) => x.profile.personId.localeCompare(y.profile.personId)) : [];
         const preferred = arrivals.length ? arrivals[(parseStableId(job.id).sequence - 1) % arrivals.length] : null;
-        const dispatch=Dispatch.dispatch({reservation:reservations[0],candidates:preferred ? [preferred] : candidates,projectionRefs:{jobId:job.id,claimId:job.claimId,demandId:job.demandId,resourceId:job.resourceId,assignmentId:ids.next('assignment')},eligibility:{preconditionsPassed:true}});
-        if (dispatch) adapter.installDispatch(dispatch);
+        const dispatch=Dispatch.dispatch({reservation,candidates:preferred ? [preferred] : candidates,projectionRefs:{jobId:job.id,claimId:job.claimId,demandId:job.demandId,resourceId:job.resourceId,assignmentId:ids.next('assignment')},eligibility:{preconditionsPassed:true}});
+        if (dispatch) {
+          adapter.installDispatch(dispatch);
+          recordTransportDispatch(waiting, entry);
+        }
       }
       this.#registerTransports(adapter);
       results.push(this.#reevaluate.flush());

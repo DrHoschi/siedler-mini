@@ -104,15 +104,15 @@ button{touch-action:manipulation}
 .production-control[data-paused="true"]{background:#c9e6aa;border-color:#c9e6aa;color:#19281c}
 .production-control[data-paused="true"]::before{width:0;height:0;border:7px solid transparent;border-left:11px solid currentColor;border-right:0}
 .production-control:active{filter:brightness(1.15)}
-.player-context-panel:has(.production-control:not([hidden])){
+.player-context-panel:has(:is(.production-control,.transport-priority):not([hidden])){
   max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 78px);overflow-y:auto;overscroll-behavior:contain
 }
-.player-context-panel:has(.production-control:not([hidden])) .context-panel-actions{grid-row:1}
-.player-context-panel:has(.production-control:not([hidden])) .context-panel-heading{align-items:center;flex-wrap:wrap;row-gap:2px}
-.player-context-panel:has(.production-control:not([hidden])) .context-panel-title{white-space:normal;overflow-wrap:anywhere}
-.player-context-panel:has(.production-control:not([hidden])) .context-panel-subtitle{display:none}
-.player-context-panel:has(.production-control:not([hidden])) :is(.context-panel-summary,.context-panel-details){grid-column:1/-1}
-.player-context-panel:has(.production-control:not([hidden])) .context-panel-metric{white-space:normal}
+.player-context-panel:has(:is(.production-control,.transport-priority):not([hidden])) .context-panel-actions{grid-row:1}
+.player-context-panel:has(:is(.production-control,.transport-priority):not([hidden])) .context-panel-heading{align-items:center;flex-wrap:wrap;row-gap:2px}
+.player-context-panel:has(:is(.production-control,.transport-priority):not([hidden])) .context-panel-title{white-space:normal;overflow-wrap:anywhere}
+.player-context-panel:has(:is(.production-control,.transport-priority):not([hidden])) .context-panel-subtitle{display:none}
+.player-context-panel:has(:is(.production-control,.transport-priority):not([hidden])) :is(.context-panel-summary,.context-panel-details){grid-column:1/-1}
+.player-context-panel:has(:is(.production-control,.transport-priority):not([hidden])) .context-panel-metric{white-space:normal}
 .player-context-panel:has(.production-control[data-paused="true"]:not([hidden])) .context-panel-status{color:#ffdc93}
 .hunting-goods{grid-column:1/-1;width:100%;border-collapse:collapse;font-size:.8rem;text-align:center;font-variant-numeric:tabular-nums}
 .hunting-goods thead{font-size:.7rem;color:#c2cbd1}
@@ -365,3 +365,23 @@ button{touch-action:manipulation}
 @media(max-height:520px) and (orientation:landscape){
   .profession-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+.transport-priority{grid-column:1/-1;border-top:1px solid #3e474f;padding-top:7px}
+.transport-priority[hidden]{display:none}
+.transport-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 6px;font-size:.78rem}
+.transport-heading span,.transport-overview small{color:#c3cbd2;font-size:.72rem}
+.transport-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:6px}
+.transport-options button,.transport-overview button{
+  min-height:44px;border:1px solid #4b5660;border-radius:9px;background:#272e35;color:#f3eee4;font:inherit;font-size:.8rem
+}
+.transport-options button[aria-pressed="true"]{font-weight:750;background:#ffdc93;border-color:#ffdc93;color:#302410}
+.transport-options button:active,.transport-overview button:active{filter:brightness(1.15)}
+.transport-overview{display:grid;gap:6px;padding-top:5px}
+.transport-overview [data-transport-list]{display:grid;gap:5px}
+.transport-overview button{
+  display:grid;grid-template-columns:26px minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:7px 9px;text-align:left
+}
+.transport-overview button img{width:26px;height:26px;object-fit:contain;grid-row:1/3}
+.transport-overview button small{grid-column:2/-1;overflow-wrap:anywhere}
+.transport-overview button span{grid-row:1;grid-column:3;color:#ffdc93;font-size:.74rem;font-weight:650}
+.transport-overview button[data-active="true"] span{color:#c9e6aa}
