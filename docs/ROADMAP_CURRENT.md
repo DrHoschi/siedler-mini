@@ -1,3 +1,11 @@
+## Playable local storage · 2027-01-02
+
+The settlement playtest now combines local production controls and transport priorities with limited output storage. Each woodcutter hut, quarry and fisher hut can hold six units. A hunter needs room for both meat and pelt, with six slots per type. These are playtest values. HQ, construction materials, housing and the forester have no new limits.
+
+A reservation occupies its slot through the trip to pickup. Loaded cargo leaves the visible pile at pickup and enters HQ once at delivery. Automatic waiting and player pause are independent. Older saves can temporarily show a count above capacity. The excess drains through ordinary pickups. A returning worker retains their load while waiting for enough space. Device acceptance is pending.
+
+---
+
 ## First playable meat delivery · 2026-12-10
 
 The hunter hut costs three wood and one stone. The existing founder hunter searches the hut's work area for reachable deer. Each deer supplies one meat at the hut on the hunter's return. The shared carrier credits HQ only on arrival. Compatible settlements gain wildlife once on Continue. Physical iPhone acceptance of hunting is open.

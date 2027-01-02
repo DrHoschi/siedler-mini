@@ -1,4 +1,5 @@
 import { projectTransportControl, renderTransportControl } from './transport-priority-view.js';
+import { renderLocalStock } from './local-stock-view.js';
 import { renderStoneDeposit } from './stone-deposit-view.js';
 import { renderFishingGround } from './fish-stock-view.js';
 import { canInviteResident } from '../runtime/first-resident-arrival.js';
@@ -150,6 +151,7 @@ function buildingProjection(selected, authoritative) {
     canInviteResident: invitation,
     transportControl: scene ? projectTransportControl(authoritative, selected.id) : null,
     production: hut?.production,
+    localStock: hut?.localStock,
     stoneDeposit: hut?.stoneDeposit,
     fishingGround: hut?.fishingGround,
     huntingGoods: hut?.huntingGoods,
@@ -158,8 +160,8 @@ function buildingProjection(selected, authoritative) {
       : medium && housing?.occupancy ? 'Bewohnt' : hut?.action ?? lifecycleLabel(primaryStatus) ?? 'Ausgewählt',
     blockingReason: null,
     metric: hut?.ready && hut.forester ? `${hut.growth.growing} im Wachstum`
-      : hut?.huntingGoods ? null
-      : hut?.ready ? `${hut.stored} ${hut.goods} am Lager` : hq ? scene.housingLabel : housing ? `Wohnen ${housing.occupancy}/${housing.capacity}`
+      : hut?.localStock ? null
+      : hq ? scene.housingLabel : housing ? `Wohnen ${housing.occupancy}/${housing.capacity}`
       : construction ? `Bau ${Math.round(Number(construction.progress ?? 0) * 100)}%`
         : null,
     details,
@@ -199,6 +201,7 @@ function personProjection(selected, authoritative) {
     profession,
     transportControl: hut ? projectTransportControl(authoritative, actor.workplaceId) : null,
     production: hut?.production,
+    localStock: hut?.localStock,
     stoneDeposit: hut?.stoneDeposit,
     fishingGround: hut?.fishingGround,
     huntingGoods: hut?.huntingGoods,
@@ -290,22 +293,10 @@ function renderPanel(projection, panel) {
       control.textContent = selected.production.paused ? 'Produktion fortsetzen' : 'Produktion pausieren';
     }
   }
+  renderLocalStock(panel, selected.localStock, selected.huntingGoods);
   renderTransportControl(panel, selected.transportControl);
   renderStoneDeposit(panel, selected.stoneDeposit);
   renderFishingGround(panel, selected.fishingGround);
-  const huntingGoods = panel.querySelector('[data-hunting-goods]');
-  if (huntingGoods) {
-    huntingGoods.hidden = !selected.huntingGoods;
-    if (selected.huntingGoods) {
-      for (const row of huntingGoods.tBodies[0].rows) {
-        const { stored, inTransit, delivered } = selected.huntingGoods[row.dataset.huntGood];
-        [stored, inTransit, delivered].forEach((value, index) => {
-          const cell = row.cells[index + 1];
-          if (cell.textContent !== String(value)) cell.textContent = String(value);
-        });
-      }
-    }
-  }
   const wildlife = panel.querySelector('[data-context-wildlife]');
   if (wildlife) {
     const info = selected.wildlife;

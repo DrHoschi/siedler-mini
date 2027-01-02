@@ -1,3 +1,4 @@
+import { isLoadInTransit } from '../domain/local-stock.js';
 import { MAX_OVERTAKES, transportControl, transportQueue } from '../domain/transport-priority.js';
 import { transportBuildingName } from './woodcutting-view.js';
 
@@ -40,7 +41,7 @@ function describe(owners, row, active) {
   const name = id => transportBuildingName(owners.domains.buildings.get(id)?.identity?.definitionId);
   const route = name(reservation.sourceBuildingId) + ' → ' + name(reservation.targetBuildingId);
   const goods = resource === 'stone' && job.amount > 1 ? 'Steine' : GOODS[resource] ?? 'Ware';
-  const loaded = ['PICKED_UP', 'TO_DROPOFF', 'DELIVERED'].includes(execution?.state);
+  const loaded = isLoadInTransit(execution);
   const status = active ? (loaded ? 'Unterwegs' : 'Abholung')
     : overtakes >= MAX_OVERTAKES ? 'Vorrang' : PRIORITY[priority];
   return { buildingId, amount: job.amount, goods, resource, route, active, status };

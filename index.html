@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#171b20">
   <meta name="robots" content="noindex,nofollow">
-  <title>Neue Siedler – Transportprioritäten</title>
+  <title>Neue Siedler – Warenlager</title>
   <link rel="stylesheet" href="src/ui/app.css?v=jagd-1">
 </head>
 <body>
@@ -38,7 +38,7 @@
       <div class="player-system-card">
         <span class="player-system-kicker">Neue Siedler</span>
         <h1>Siedlung beginnen</h1>
-        <p>Tippe auf eine Baustelle oder einen Betrieb und lege die Transportpriorität fest. Unter „Siedlung“ siehst du die laufenden und offenen Aufträge.</p>
+        <p>Ist das Lager voll, wartet der Betrieb auf Abholung. Tippe auf die Zahl am Gebäude, um die sechs Lagerplätze zu sehen und die Transportpriorität zu ändern.</p>
         <div class="player-system-actions">
           <button type="button" data-system-action="NEW_GAME">Neues Spiel</button>
           <button type="button" data-system-action="CONTINUE">Weiterspielen</button>
@@ -71,7 +71,9 @@
         <p>Unter „Siedlung“ kannst du Zugezogenen einen Beruf geben. Bei einem Wechsel beendet der Siedler zuerst seinen Auftrag. Pausierte Arbeit kann er sofort abgeben, sobald er seine Waren abgeliefert hat.</p>
         <p>Der Steinbruch kostet 1 Holz und 1 Stein. Wähle mit ◎ einen Arbeitsbereich mit mehreren Felsen. Jeder Abbau bringt 1 Stein. Der Arbeiter bringt ihn zum Steinbruch, der Träger ins Rathaus. Erschöpfte Felsen bleiben leer.</p>
         <p>Die Fischerhütte kostet 2 Holz und braucht ein direkt benachbartes Wasserfeld. Jedes Feld fasst 4 Fische. Alle 12 Spielsekunden wächst ein Fisch nach, bis das Feld voll ist. Bei leerem Bestand wartet der Fischer und angelt von selbst weiter.</p>
-        <p>Baumaterial startet mit „Hoch“, Abholungen mit „Normal“. Änderungen gelten für offene und künftige Aufträge. Träger beenden ihre laufende Lieferung. Bei gleicher Priorität zählt der älteste Auftrag. Wurde er dreimal überholt, bekommt er Vorrang. Die Priorität wird mitgespeichert.</p>
+        <p>Holzfällerhütte, Steinbruch und Fischerhütte lagern jeweils sechs Waren. Die Jägerhütte hat je sechs Plätze für Fleisch und Fell. Für eine Jagd braucht sie in beiden Lagern Platz. Eine goldene Markierung am Gebäude zeigt dir, wo das Lager voll ist.</p>
+        <p>Erst wenn der Träger die Ware mitnimmt, wird ein Platz frei. Der Betrieb arbeitet dann von selbst weiter, sofern du ihn nicht pausiert hast. Im Rathaus zählt die Ware erst bei Ankunft.</p>
+        <p>Unter „Siedlung“ kannst du laufende und offene Transporte antippen, um den Betrieb oder die Baustelle zu öffnen. Baumaterial startet mit „Hoch“, Abholungen mit „Normal“. Änderungen gelten für offene und künftige Aufträge. Träger beenden ihre laufende Lieferung. Bei gleicher Priorität zählt der älteste Auftrag. Wurde er dreimal überholt, bekommt er Vorrang. Die Priorität wird mitgespeichert.</p>
         <p>Tippe auf einen fertigen Betrieb oder seine Arbeitskraft und wähle „Produktion pausieren“. Bereits gewonnene Waren gelangen weiterhin ins Rathaus. Bäume, Wild und Fische wachsen weiter. Die Pause bleibt beim Speichern erhalten. Mit „Produktion fortsetzen“ geht die Arbeit weiter.</p>
         <p>Die Jägerhütte kostet 3 Holz und 1 Stein. Über ◎ stellst du den Arbeitsbereich ein. Der Jäger bringt pro ausgewachsenem Reh 1 Fleisch und 1 Fell zur Hütte. Der Rathausbestand steigt für jede Ware erst, wenn der Träger sie dort abliefert.</p>
         <p>Hat der Jäger die Beute zur Hütte gebracht, erscheint nach 12 Spielsekunden ein Kitz auf einer freien Lichtung. Nach 10 Sekunden wird es zum Jungtier, nach weiteren 10 ist es ausgewachsen.</p>
@@ -127,6 +129,16 @@
             <button type="button" data-context-action="SET_PROFESSION" data-profession="GENERAL_RESIDENT"></button>
           </div>
         </details>
+        <div class="local-stock" data-context-stock hidden>
+          <div data-stock-row><strong></strong><img alt="" width="22" height="22"><b></b><span aria-hidden="true"></span></div>
+          <table class="hunting-goods" data-hunting-goods hidden aria-label="Beute und Lieferungen der Jägerhütte">
+            <thead><tr><th scope="col">Beute</th><th scope="col" data-stock-heading>Lager</th><th scope="col">Unterwegs</th><th scope="col">Geliefert</th></tr></thead>
+            <tbody>
+              <tr data-hunt-good="meat"><th scope="row">Fleisch</th><td><b></b><span aria-hidden="true"></span></td><td></td><td></td></tr>
+              <tr data-hunt-good="pelt"><th scope="row">Fell</th><td><b></b><span aria-hidden="true"></span></td><td></td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
         <div class="stone-deposit" data-context-quarry hidden>
           <strong></strong>
           <div data-stone-steps aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
@@ -136,13 +148,6 @@
           <div><strong></strong><span></span></div>
           <progress aria-label="Zeit bis zum nächsten Fisch" max="1"></progress>
         </div>
-        <table class="hunting-goods" data-hunting-goods hidden aria-label="Lieferungen dieser Jägerhütte an das Rathaus">
-          <thead><tr><th scope="col">Beute</th><th scope="col">Hütte</th><th scope="col">Unterwegs</th><th scope="col">Geliefert</th></tr></thead>
-          <tbody>
-            <tr data-hunt-good="meat"><th scope="row">Fleisch</th><td></td><td></td><td></td></tr>
-            <tr data-hunt-good="pelt"><th scope="row">Fell</th><td></td><td></td><td></td></tr>
-          </tbody>
-        </table>
         <div class="hunting-ground" data-context-wildlife hidden>
           <div class="herd-counts" aria-label="Wild im Arbeitsbereich">
             <span>Kitze <b data-deer="fawns"></b></span>

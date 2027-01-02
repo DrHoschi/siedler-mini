@@ -44,6 +44,10 @@ export function hitTestWorldCommands(commands, point) {
   const badge = commands.find(command => command?.role === 'production-paused' && command.sourceId && pointInCircle(p, command));
   if (badge) return deepFreeze({ kind: 'building', id: String(badge.sourceId) });
 
+  const stock = commands.find(command => command?.role === 'stockpile' && command.sourceId
+    && Math.abs(command.x - p.x) <= 1.6 * command.radius && Math.abs(command.y - p.y) <= command.radius);
+  if (stock) return deepFreeze({ kind: 'building', id: String(stock.sourceId) });
+
   const matches = commands.filter(command => {
     if (!command?.sourceId) return false;
     if (command.role === 'person' && command.type === 'fillCircle') return pointInCircle(p, command);

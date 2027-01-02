@@ -1,3 +1,11 @@
+## Playable local storage · 2027-01-02
+
+The playable branch `feature/local-stock-capacity` starts at the transport priorities build `e450f847640e28bba4384787ed1fb3221046d45d`. It shares the existing player save slot and the release-pinned [settlement entry](https://drhoschi.github.io/siedler-mini/spiel/). IM-37 remains the frozen baseline. This playtest changes no freeze or main reference.
+
+Run `npm run test:first-wood` for the integrated regression or `node src/dev/local-stock-capacity.node.js` for the four extraction sites. In the mobile playtest, use one carrier, place a quarry at column 7 row 2 and a fisher hut at column 7 row 6 (one-based). Choose Low for stone and High for fish after construction. Watch the quarry reach six units. Save and continue while full. The miner should wait until pickup, return to the same usable rock at five units and leave HQ stock unchanged until delivery. Physical iPhone acceptance remains open.
+
+---
+
 ## First playable meat delivery · 2026-12-10
 
 The hunter hut costs three wood and one stone. The existing founder hunter searches the hut's work area for reachable deer. Each deer supplies one meat at the hut on the hunter's return. The shared carrier credits HQ only on arrival. Compatible settlements gain wildlife once on Continue. Physical iPhone acceptance of hunting is open.

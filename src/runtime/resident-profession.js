@@ -1,4 +1,5 @@
 import { WORKPLACES } from '../domain/construction-sites.js';
+import { projectLocalStock } from '../domain/local-stock.js';
 import { isProductionPaused } from '../domain/production-control.js';
 import { PersonWorkforceProfileContract as Profile } from '../domain/person-workforce-profile-contract.js';
 import { WorkforceAssignmentStateContract as Workforce } from '../domain/workforce-assignment-state-contract.js';
@@ -37,7 +38,8 @@ function request(composition, personId, role, retry) {
   const binding = state.assignmentId && owners.workforceBindings.find(row => row.assignmentId === state.assignmentId);
   // An explicit change can cancel suspended work, never a return carrying goods.
   const releasable = activity && (activity.phase === 'IDLE' ||
-    (activity.phase !== 'RETURNING' && isProductionPaused(owners.domains.buildings.get(activity.buildingId))));
+    (activity.phase !== 'RETURNING' && (isProductionPaused(owners.domains.buildings.get(activity.buildingId))
+      || projectLocalStock(owners, activity.buildingId, site)?.full)));
   const idleHut = binding && releasable && activity.buildingId === binding.buildingId;
   const busy = (state.availability !== 'FREE' && !idleHut)
     || (activity && !releasable)

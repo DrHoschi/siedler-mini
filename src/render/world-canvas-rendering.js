@@ -176,7 +176,7 @@ export function buildWorldRenderCommands(projection, {
     });
   }
 
-  const pauseMarks = [];
+  const stockMarks = [], pauseMarks = [];
   for (const building of sortById(projection.buildings)) {
     const buildingPoint = point(building.position, scale, originOffset);
     const hut = woodcutting?.huts.get(building.id);
@@ -205,22 +205,17 @@ export function buildWorldRenderCommands(projection, {
       width: size,
       height: size
     });
-    if (hut?.ready && hut.hunting) {
-      // These two places stay clear of a builder, hunter and carrier at the lodge.
-      for (const [stock, goods, dx] of [[hut.stored, 'meat', -0.30], [hut.peltStored, 'pelt', 0.02]]) {
-        if (!(stock > 0)) continue;
-        const x = buildingPoint.x + scale * dx, y = buildingPoint.y - scale * 0.28;
-        commands.push({ type: 'fillCircle', role: 'stockpile-background', x, y, radius: scale * 0.18, fillStyle: '#30251d' });
-        commands.push({ type: 'fillCircle', role: 'stockpile', sourceId: building.id, sprite: goods,
-          x, y, radius: scale * 0.15, fillStyle: goods === 'meat' ? '#d86749' : '#ecc78c' });
+    if (hut?.localStock) {
+      for (const [resource, { stored }] of Object.entries(hut.localStock.goods)) {
+        if (!stored) continue;
+        const dx = hut.hunting ? (resource === 'meat' ? -0.3 : 0.3) : -0.22;
+        stockMarks.push({
+          type: 'fillCircle', role: 'stockpile', sprite: resource === 'wood' ? 'logs' : resource,
+          sourceId: building.id, amount: stored, full: stored >= hut.localStock.capacity,
+          x: buildingPoint.x + scale * dx, y: buildingPoint.y - scale * 0.36,
+          radius: scale * 0.18, fillStyle: '#bb8d53',
+        });
       }
-    } else if (hut?.ready && hut.stored > 0) {
-      commands.push({
-        type: 'fillCircle', role: 'stockpile', sprite: hut.fishery ? 'fish' : hut.quarry ? 'stone' : 'logs', sourceId: building.id,
-        x: buildingPoint.x + size * (hut.quarry ? -0.32 : 0.34),
-        y: buildingPoint.y + size * (hut.quarry ? -0.29 : 0.31),
-        radius: scale * 0.19, fillStyle: '#bb8d53',
-      });
     }
   }
 
@@ -252,6 +247,7 @@ export function buildWorldRenderCommands(projection, {
       sourceId: person.id,
       visibleState: person.visibleState ?? null,
       ...(actor ? { sprite: actor.phase === 'FELLING' && !woodcutting.huts.get(actor.workplaceId)?.production?.paused
+        && !woodcutting.huts.get(actor.workplaceId)?.localStock?.full
         ? 'felling' : ROLE_SPRITES[actor.role] ?? 'settler', carrying: actor.carrying } : {}),
       ...(actor?.carryingPelt ? { carryingPelt: true } : {}),
       fillStyle: colors.person,
@@ -261,8 +257,28 @@ export function buildWorldRenderCommands(projection, {
     });
   }
 
-  commands.push(...pauseMarks);
+  commands.push(...stockMarks, ...pauseMarks);
   return deepFreeze(commands.map(command => deepFreeze(command)));
+}
+
+// A count and an icon share one marker. The quantity is the physical count,
+// even for old settlements whose stores may still exceed the new limit.
+function drawStockMarker(context, { x, y, radius, sprite, amount, full }) {
+  const width = radius * 3.2;
+  context.save();
+  context.fillStyle = full ? '#ffd47c' : '#171d22';
+  if (context.roundRect) {
+    context.beginPath();
+    context.roundRect(x - width / 2, y - radius, width, radius * 2, radius * 0.64);
+    context.fill();
+  } else context.fillRect(x - width / 2, y - radius, width, radius * 2);
+  drawSettlementSprite(context, sprite, x - radius * 0.62, y, radius * 1.86);
+  context.fillStyle = full ? '#33230d' : '#fff4d9';
+  context.font = 'bold ' + Math.round(radius * 1.55) + 'px sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(String(amount), x + radius * 0.72, y + radius * 0.08, radius * 1.28);
+  context.restore();
 }
 
 function requireContext(ctx) {
@@ -302,6 +318,10 @@ export function executeWorldRenderCommands(ctx, commands, { width, height } = {}
         context.strokeRect(command.x, command.y, command.width, command.height);
         break;
       case 'fillCircle':
+        if (command.role === 'stockpile' && context.fillText) {
+          drawStockMarker(context, command);
+          break;
+        }
         if (command.sprite && drawSettlementSprite(context, command.sprite, command.x, command.y, command.radius * 2)) {
           const { carrying, x, y, radius } = command;
           if (carrying === 'meat' || carrying === 'pelt') {

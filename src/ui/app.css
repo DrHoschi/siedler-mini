@@ -385,3 +385,22 @@ button{touch-action:manipulation}
 .transport-overview button small{grid-column:2/-1;overflow-wrap:anywhere}
 .transport-overview button span{grid-row:1;grid-column:3;color:#ffdc93;font-size:.74rem;font-weight:650}
 .transport-overview button[data-active="true"] span{color:#c9e6aa}
+
+.local-stock{grid-column:1/-1;font-size:.78rem;color:#e3e8ec}
+.local-stock [data-stock-row]:not([hidden]){
+  display:grid;grid-template-columns:auto 22px 6em 1fr;align-items:center;gap:7px;
+  padding:6px 9px;border-radius:8px;background:#171d21
+}
+.local-stock[data-full="true"] [data-stock-row],.local-stock td[data-full="true"]{background:#332c20}
+.local-stock[data-full="true"] :is(strong,[data-stock-heading]),.local-stock [data-full="true"] b{color:#ffdc93}
+.local-stock td span{margin-top:3px;gap:2px}
+.local-stock td i{height:5px;min-width:3px}
+.local-stock img{display:block;width:22px;height:22px;object-fit:contain}
+.local-stock b{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.local-stock span{display:flex;gap:3px}
+.local-stock i{height:11px;flex:1;background:#414a51;border-radius:2px}
+.local-stock i.occupied{background:#b4d79a}
+.local-stock [data-full="true"] i.occupied{background:#ffcf77}
+@media(max-width:360px){
+  .local-stock [data-stock-row]:not([hidden]){gap:5px;padding-inline:6px;font-size:.74rem}
+}

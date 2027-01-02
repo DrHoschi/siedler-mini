@@ -4,6 +4,7 @@ import { advanceFishStocks, initializeFishStocks } from './fish-stocks.js';
 import { isAdjacentPond, takeFish } from '../domain/fish-stock.js';
 import { advanceWildlife } from './wildlife.js';
 import { WORKPLACES } from '../domain/construction-sites.js';
+import { projectLocalStock } from '../domain/local-stock.js';
 import { isProductionPaused } from '../domain/production-control.js';
 import { BuildingWorkAreaAuthority } from '../domain/building-work-area-authority.js';
 import { ConstructionCompletionIntegration } from '../domain/construction-completion-integration.js';
@@ -139,11 +140,13 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
   const area = workArea(owners, hut);
   const work = worker[site.activity];
   const fishing = site.building === 'FISHER';
+  const full = projectLocalStock(owners, hut.id, site).full;
+  const waiting = isProductionPaused(hut) || full;
   if (!work || work.phase === 'IDLE') {
-    if (isProductionPaused(hut)) {
+    if (waiting) {
       // A deliberately moved work area releases the retained rock.
       const rock = work?.lastOutcropId && owners.world.get(work.lastOutcropId);
-      if (rock && (!area.valid || distance(rock.position, { x: area.cx, y: area.cy }) > area.radius)) {
+      if (!work || (rock && (!area.valid || distance(rock.position, { x: area.cx, y: area.cy }) > area.radius))) {
         writeActivity(site, owners, worker, idle(hut.id, site));
       }
       return owners;
@@ -162,7 +165,7 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
     return owners;
   }
   // Preserve the route and elapsed work. Only a load already won may move.
-  if (!returning && isProductionPaused(hut)) return owners;
+  if (!returning && waiting) return owners;
   if (work.phase === site.extracting) {
     const elapsedMs = work.elapsedMs + dtMs;
     if (elapsedMs < site.workMs) {
@@ -188,6 +191,12 @@ function advanceWorker(owners, hut, worker, dtMs, blocked, site) {
     writeActivity(site, owners, worker, { ...work, path: step.path }, step.position);
   } else if (!returning) {
     writeActivity(site, owners, worker, { buildingId: hut.id, [site.target]: source.id, phase: site.extracting, elapsedMs: 0 }, step.position);
+  } else if (full) {
+    // Older saves can have a worker returning to an already full store.
+    // Keep the worker's cargo and its source claim until there is room.
+    if (distance(worker.position, step.position) > 0) {
+      writeActivity(site, owners, worker, { ...work, path: [] }, step.position);
+    }
   } else {
     const resourceTypeId = owners.resourceState.definitionIds().find(id => owners.resourceState.getDefinition(id).technicalName === site.resource);
     const next = settleExtractedResource(owners, { buildingId: hut.id, sourceId: source.id, resourceTypeId }, site);
